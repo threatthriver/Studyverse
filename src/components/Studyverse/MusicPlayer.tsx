@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { usePreferences } from "@/lib/preferences";
 import { User } from "firebase/auth";
+import { formatTime } from "@/lib/utils";
 
 const TRACKS = [
   { title: "Lofi Study Beats", artist: "Studyverse Radio", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
@@ -115,8 +116,8 @@ export default function MusicPlayer({ user }: MusicPlayerProps) {
 
       <div className="space-y-3">
         <div className="flex justify-between text-[10px] font-black text-white/20 uppercase tracking-[0.15em]">
-          <span>{audioRef.current ? Math.floor(audioRef.current.currentTime / 60) + ":" + (Math.floor(audioRef.current.currentTime % 60)).toString().padStart(2, '0') : "0:00"}</span>
-          <span>{audioRef.current && !isNaN(audioRef.current.duration) ? Math.floor(audioRef.current.duration / 60) + ":" + (Math.floor(audioRef.current.duration % 60)).toString().padStart(2, '0') : "0:00"}</span>
+          <span>{audioRef.current ? formatTime(audioRef.current.currentTime) : "0:00"}</span>
+          <span>{audioRef.current && !isNaN(audioRef.current.duration) ? formatTime(audioRef.current.duration) : "0:00"}</span>
         </div>
         <div className="h-2 bg-white/5 rounded-full overflow-hidden border border-white/5 p-[2px]">
           <motion.div 
