@@ -50,6 +50,16 @@
    npm run dev
    ```
 
+## 🚀 Deployment
+
+### Vercel (Recommended)
+
+This project is optimized for deployment on Vercel. 
+
+1. **Connect your GitHub Repository** to Vercel.
+2. **Environment Variables**: Add your `GEMINI_API_KEY` and Firebase configuration to the Vercel dashboard.
+3. **Routing**: The `vercel.json` included in this repo handles SPA routing and API proxying automatically.
+
 ---
 
 ## 🛠️ Tech Stack
