@@ -11,6 +11,20 @@ export interface ChangeEntry {
 
 export const CHANGELOG_DATA: ChangeEntry[] = [
   {
+    version: "v1.3.6",
+    date: "April 11, 2026",
+    title: "Environment Compatibility & Polyfill Resilience",
+    type: "patch",
+    changes: [
+      {
+        category: "Fixes",
+        items: [
+          "Fetch Polyfill Support: Improved the `window.fetch` redefinition logic to allow third-party libraries to safely polyfill fetch in restricted environments, preventing 'read-only property' errors."
+        ]
+      }
+    ]
+  },
+  {
     version: "v1.3.5",
     date: "April 11, 2026",
     title: "Permission Paradox & Hydration Sync",
