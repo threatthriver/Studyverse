@@ -512,13 +512,11 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
         setSettingsType(data.type || 'public');
 
         if (data.participants && data.participants.length > 0) {
-          const profiles: UserProfile[] = [];
-          for (const uid of data.participants) {
+          const profilePromises = data.participants.map(async (uid: string) => {
             const uSnap = await getDoc(doc(db, "users", uid));
-            if (uSnap.exists()) {
-              profiles.push(uSnap.data() as UserProfile);
-            }
-          }
+            return uSnap.exists() ? (uSnap.data() as UserProfile) : null;
+          });
+          const profiles = (await Promise.all(profilePromises)).filter((p): p is UserProfile => p !== null);
           setParticipants(profiles);
         }
 
@@ -559,17 +557,16 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
 
     const qFriends = query(collection(db, "friendships"), where("users", "array-contains", user.uid));
     const unsubscribeFriends = onSnapshot(qFriends, async (snapshot) => {
-      const friendProfiles: UserProfile[] = [];
-      for (const fDoc of snapshot.docs) {
+      const friendPromises = snapshot.docs.map(async (fDoc) => {
         const fData = fDoc.data();
         const friendId = fData.users.find((id: string) => id !== user.uid);
         if (friendId) {
           const uSnap = await getDoc(doc(db, "users", friendId));
-          if (uSnap.exists()) {
-            friendProfiles.push(uSnap.data() as UserProfile);
-          }
+          return uSnap.exists() ? (uSnap.data() as UserProfile) : null;
         }
-      }
+        return null;
+      });
+      const friendProfiles = (await Promise.all(friendPromises)).filter((p): p is UserProfile => p !== null);
       setFriends(friendProfiles);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "friendships");
