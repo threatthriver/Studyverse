@@ -20,7 +20,7 @@ import { ColorCustomizer, ScenerySelector } from "./Room/CustomizationPopovers";
 import { ExitPopover, AudioSelector } from "./Room/RoomOverlays";
 import { JoinRoomOverlay } from "./Room/JoinRoomOverlay";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, formatTime, SECONDS_IN_MINUTE } from "@/lib/utils";
 
 interface RoomViewProps {
   user: User;
@@ -78,13 +78,13 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
   const [newTaskReminder, setNewTaskReminder] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [timerRunning, setTimerRunning] = useState(true);
-  const [timeLeft, setTimeLeft] = useState(100 * 60);
+  const [timeLeft, setTimeLeft] = useState(100 * SECONDS_IN_MINUTE);
   const [isMicOn, setIsMicOn] = useState(false);
   const [isVideoOn, setIsVideoOn] = useState(false);
   const [timerMode, setTimerMode] = useState<'group' | 'personal'>('group');
   const [focusMinutes, setFocusMinutes] = useState(50);
   const [breakMinutes, setBreakMinutes] = useState(10);
-  const [personalTimeLeft, setPersonalTimeLeft] = useState(50 * 60);
+  const [personalTimeLeft, setPersonalTimeLeft] = useState(50 * SECONDS_IN_MINUTE);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [showStreakAlert, setShowStreakAlert] = useState(false);
   const [collapsedWidgets, setCollapsedWidgets] = useState({
@@ -490,7 +490,7 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       if (lastStudyDate) {
         const lastStudyMidnight = new Date(lastStudyDate);
         lastStudyMidnight.setHours(0, 0, 0, 0);
-        const diffDays = Math.floor((today.getTime() - lastStudyMidnight.getTime()) / (1000 * 60 * 60 * 24));
+        const diffDays = Math.floor((today.getTime() - lastStudyMidnight.getTime()) / (1000 * SECONDS_IN_MINUTE * SECONDS_IN_MINUTE * 24));
         
         if (diffDays > 1) {
           // Lost streak
@@ -613,13 +613,13 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
 
         focusTimeRef.current += 1;
 
-        if (focusTimeRef.current >= 60) {
+        if (focusTimeRef.current >= SECONDS_IN_MINUTE) {
           const userRef = doc(db, "users", user.uid);
           dailyFocusRef.current += 1;
           
           const updateData: any = {
-            focusTimeThisMonth: increment(1 / 60),
-            totalFocusTime: increment(1 / 60),
+            focusTimeThisMonth: increment(1 / SECONDS_IN_MINUTE),
+            totalFocusTime: increment(1 / SECONDS_IN_MINUTE),
             dailyFocusMinutes: dailyFocusRef.current,
             lastFocusDate: serverTimestamp()
           };
@@ -685,12 +685,6 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
   const handleExit = async () => {
     await leaveRoom();
     onBack();
-  };
-
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
   const updateRoomSettings = async (updates: Partial<RoomData>) => {
@@ -1122,15 +1116,15 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
               const roomRef = doc(db, "rooms", roomId);
               await updateDoc(roomRef, {
                 groupTimerIsRunning: false,
-                groupTimerPausedSeconds: mins * 60,
+                groupTimerPausedSeconds: mins * SECONDS_IN_MINUTE,
                 groupTimerTarget: null
               });
             } else {
-              setPersonalTimeLeft(mins * 60);
+              setPersonalTimeLeft(mins * SECONDS_IN_MINUTE);
               setTimerRunning(false);
             }
           }}
-          formatTime={formatTime}
+          formatTime={(s) => formatTime(s, true)}
           timerMode={timerMode}
           onSetTimerMode={(mode) => {
             setTimerMode(mode);
@@ -1151,8 +1145,8 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
           onSetDurations={(f, b) => {
             setFocusMinutes(f);
             setBreakMinutes(b);
-            if (timerMode === 'group') setTimeLeft(f * 60);
-            else setPersonalTimeLeft(f * 60);
+            if (timerMode === 'group') setTimeLeft(f * SECONDS_IN_MINUTE);
+            else setPersonalTimeLeft(f * SECONDS_IN_MINUTE);
           }}
           accentColor={accentColor}
         />
