@@ -82,7 +82,9 @@ service cloud.firestore {
         isOwner(existingData().get('ownerId', 'NONE')) ||
         isOwner(existingData().get('creatorId', 'NONE')) ||
         isAdmin() ||
-        affectedKeys().hasOnly(['participants', 'currentParticipants', 'lastActivity', 'accentColor', 'currentScenery', 'currentSceneryName'])
+        affectedKeys().hasOnly(['participants', 'currentParticipants', 'lastActivity']) ||
+        (affectedKeys().hasOnly(['participants', 'currentParticipants', 'lastActivity', 'accentColor', 'currentScenery', 'currentSceneryName']) &&
+         request.auth.uid in existingData().get('participants', []))
       );
 
       allow delete: if isAuthenticated() && (
