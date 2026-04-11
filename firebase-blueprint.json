@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and study statistics",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "focusTimeThisMonth": { "type": "number", "description": "Total focus hours this month" },
+        "studyStreak": { "type": "number", "description": "Current day streak" },
+        "totalRoomsJoined": { "type": "number" },
+        "totalTasksCompleted": { "type": "number" },
+        "longestSession": { "type": "number", "description": "Longest session in hours" },
+        "totalFocusTime": { "type": "number", "description": "Total focus hours all time" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "bio": { "type": "string" },
+        "studyGoals": { "type": "array", "items": { "type": "string" } },
+        "onboarded": { "type": "boolean" },
+        "lastStudyDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A study room where users can join and study together",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerPhoto": { "type": "string" },
+        "roomColor": { "type": "string" },
+        "type": { "type": "string", "enum": ["public", "private"] },
+        "category": { "type": "string", "enum": ["Focused Study", "Classical", "Custom"] },
+        "capacity": { "type": "number" },
+        "currentParticipants": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ownerId", "type"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "A record of a user's study session for graphing",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "durationMinutes": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "dayOfWeek": { "type": "string", "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] }
+      },
+      "required": ["userId", "durationMinutes", "timestamp"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task created by a user within a room",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "text": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reminderAt": { "type": "string", "format": "date-time", "description": "Optional reminder time" }
+      },
+      "required": ["userId", "text", "completed"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message within a room",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "text", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "A request to become friends",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromPhoto": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromId", "toId", "status", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "A confirmed friendship between two users",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["users", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Study rooms"
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": "StudySession",
+      "description": "User study history"
+    },
+    "/rooms/{roomId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Tasks within a room"
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Chat messages within a room"
+    },
+    "/friendRequests/{requestId}": {
+      "schema": "FriendRequest",
+      "description": "Friend requests"
+    },
+    "/friendships/{friendshipId}": {
+      "schema": "Friendship",
+      "description": "Confirmed friendships"
+    }
+  }
+}

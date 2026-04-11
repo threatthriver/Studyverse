@@ -1,0 +1,5 @@
+{
+  "name": "Studyverse",
+  "description": "A collaborative platform for students to study together in real-time rooms.",
+  "requestFramePermissions": ["camera", "microphone"]
+}

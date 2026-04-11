@@ -1,0 +1,173 @@
+rules_version = '2';
+// Deploy Timestamp: 2026-04-11T10:45:00Z
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────────────────────
+    // Helper Functions
+    // ─────────────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Safety: Only check Firestore for admin if authenticated.
+    // We prioritize the hardcoded email to prevent lockouts.
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == "igitgamerz38@gmail.com" ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin')
+      );
+    }
+
+    function incomingData() {
+      return request.resource.data;
+    }
+
+    function existingData() {
+      return resource.data;
+    }
+
+    function affectedKeys() {
+      return incomingData().diff(existingData()).affectedKeys();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /users/{userId}
+    // ─────────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+
+      // ── Study Sessions ──────────────────────────────────────
+      match /study_sessions/{sessionId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // ── Room History ──────────────────────────────────────
+      match /roomHistory/{roomId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /userPreferences/{userId}
+    // ─────────────────────────────────────────────────────────────
+    match /userPreferences/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /rooms/{roomId}
+    // ─────────────────────────────────────────────────────────────
+
+    match /rooms/{roomId} {
+      // Authenticated users can read room metadata (needed for discovery/overlays)
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() && (
+        incomingData().ownerId == request.auth.uid ||
+        incomingData().get('creatorId', 'NONE') == request.auth.uid
+      );
+
+      allow update: if isAuthenticated() && (
+        isOwner(existingData().get('ownerId', 'NONE')) ||
+        isOwner(existingData().get('creatorId', 'NONE')) ||
+        isAdmin() ||
+        affectedKeys().hasOnly(['participants', 'currentParticipants', 'lastActivity', 'accentColor', 'currentScenery', 'currentSceneryName'])
+      );
+
+      allow delete: if isAuthenticated() && (
+        isOwner(existingData().ownerId) ||
+        isOwner(existingData().get('creatorId', 'NONE')) ||
+        isAdmin()
+      );
+
+      // ── Tasks ──────────────────────────────────────────────
+      match /tasks/{taskId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && incomingData().userId == request.auth.uid;
+        allow update, delete: if isAuthenticated() && (existingData().userId == request.auth.uid || isAdmin());
+      }
+
+      // ── Messages ───────────────────────────────────────────
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && 
+                      incomingData().userId == request.auth.uid && 
+                      incomingData().text.size() > 0;
+        allow update: if false;
+        allow delete: if isAuthenticated() && (existingData().userId == request.auth.uid || isAdmin());
+      }
+
+      // ── Presence ───────────────────────────────────────────
+      match /presence/{presenceUserId} {
+        allow read: if isAuthenticated();
+        // Explicitly split write into create/update/delete for maximum clarity
+        allow create, update, delete: if isOwner(presenceUserId);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /friendRequests/{requestId}
+    // ─────────────────────────────────────────────────────────────
+    match /friendRequests/{requestId} {
+      allow read: if isAuthenticated() && (
+        existingData().fromId == request.auth.uid ||
+        existingData().toId == request.auth.uid
+      );
+      allow create: if isAuthenticated() && 
+                    incomingData().fromId == request.auth.uid && 
+                    incomingData().toId != request.auth.uid;
+      allow update: if isAuthenticated() && (
+        (existingData().toId == request.auth.uid && affectedKeys().hasOnly(['status'])) ||
+        (existingData().fromId == request.auth.uid && affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isAuthenticated() && (
+        existingData().fromId == request.auth.uid ||
+        existingData().toId == request.auth.uid
+      );
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /friendships/{friendshipId}
+    // ─────────────────────────────────────────────────────────────
+    match /friendships/{friendshipId} {
+      allow read, delete: if isAuthenticated() && request.auth.uid in existingData().users;
+      allow create: if isAuthenticated() && request.auth.uid in incomingData().users;
+      allow update: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // /roomSecrets / roomJoins (Password verify logic)
+    // ─────────────────────────────────────────────────────────────
+    match /roomSecrets/{roomId} {
+      allow read: if false;
+      allow create, update, delete: if isOwner(existingData().ownerId) || 
+                                     isOwner(incomingData().ownerId);
+    }
+
+    match /roomJoins/{joinId} {
+      allow read: if isOwner(existingData().userId);
+      allow delete: if isOwner(existingData().userId);
+      allow create: if isOwner(incomingData().userId) && 
+                    incomingData().password == 
+                    get(/databases/$(database)/documents/roomSecrets/$(incomingData().roomId)).data.password;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Global Catch-all (Deny by default)
+    // ─────────────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
