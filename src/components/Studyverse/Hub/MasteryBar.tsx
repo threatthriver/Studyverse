@@ -1,97 +1,109 @@
 import React from "react";
+import { Shield, Sparkles, TrendingUp, Cpu, Database, Binary } from "lucide-react";
 import { motion } from "motion/react";
-import { Shield, Sparkles, TrendingUp } from "lucide-react";
-import { MasteryStats } from "../../../lib/mastery";
+import { MasteryStats } from "@/lib/mastery";
 
 interface MasteryBarProps {
   stats: MasteryStats;
 }
 
 export default function MasteryBar({ stats }: MasteryBarProps) {
+  // Mock skills to match the premium "Command Center" mockup
+  const skills = [
+    { name: "React Engineering", value: 85, icon: Cpu, color: "text-blue-400", bar: "bg-blue-500" },
+    { name: "Python Scripting", value: 72, icon: Binary, color: "text-purple-400", bar: "bg-purple-500" },
+    { name: "Data Persistence", value: 64, icon: Database, color: "text-indigo-400", bar: "bg-indigo-500" },
+  ];
+
   return (
-    <div className="hub-card p-6 bg-gradient-to-r from-[#0a0b14] to-[#121421] border border-white/5 relative overflow-hidden group">
+    <div className="hub-card p-10 glass-morphism relative overflow-hidden group border-white/5 h-full">
       {/* Background patterns */}
-      <div className="absolute inset-0 opacity-[0.02] pointer-events-none">
+      <div className="absolute inset-0 opacity-[0.03] pointer-events-none">
         <svg width="100%" height="100%">
-          <pattern id="circuit" x="0" y="0" width="100" height="100" patternUnits="userSpaceOnUse">
-             <path d="M 0 50 L 50 50 L 50 0 M 50 100 L 50 50 L 100 50" fill="none" stroke="currentColor" strokeWidth="1" />
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" strokeWidth="1" />
           </pattern>
-          <rect width="100%" height="100%" fill="url(#circuit)" />
+          <rect width="100%" height="100%" fill="url(#grid)" />
         </svg>
       </div>
 
-      <div className="flex flex-col md:flex-row items-center gap-8 relative z-10 px-2">
-        {/* Tier Shield */}
-        <div className="relative">
-          <div 
-             className="w-20 h-20 rounded-[24px] flex items-center justify-center border-4 border-white/5 shadow-2xl transition-all duration-500 group-hover:scale-105 group-hover:border-indigo-500/20"
-             style={{ backgroundColor: stats.level >= 10 ? '#fbbf2415' : '#6366f115' }}
-          >
-            <Shield 
-               size={42} 
-               style={{ color: stats.level >= 10 ? '#fbbf24' : '#6366f1' }}
-               className="drop-shadow-[0_0_12px_currentColor]"
-               strokeWidth={2.5}
-            />
-            <div className="absolute -bottom-3 px-3 py-1 bg-[#05060f] border border-white/10 rounded-xl shadow-xl flex items-center gap-1">
-               <span className="text-[10px] font-black tracking-widest text-indigo-400 uppercase">LVL</span>
-               <span className="text-xs font-black text-white tabular-nums">{stats.level}</span>
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
+        {/* Left Column: Essential Shield */}
+        <div className="space-y-8">
+          <div className="flex items-center gap-6">
+            <div className="relative">
+              <div className="w-28 h-28 rounded-[32px] bg-indigo-600/10 border-2 border-indigo-500/30 flex items-center justify-center shadow-[0_0_40px_rgba(79,70,229,0.2)]">
+                <Shield size={48} className="text-indigo-400" />
+                <div className="absolute -top-2 -right-2 w-10 h-10 rounded-full bg-white text-black text-sm font-black flex items-center justify-center shadow-xl border-4 border-[#0a0b14]">
+                  {stats.level}
+                </div>
+              </div>
+              <motion.div 
+                animate={{ rotate: 360 }}
+                transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+                className="absolute inset-[-10px] border border-dashed border-indigo-500/20 rounded-[40px]"
+              />
+            </div>
+            
+            <div>
+              <p className="text-[12px] font-black text-indigo-400 uppercase tracking-[0.3em] mb-1">Current Tier</p>
+              <h2 className="text-3xl font-black text-white tracking-tight">{stats.tier} Scholar</h2>
+              <div className="flex items-center gap-2 mt-2">
+                <Sparkles size={14} className="text-yellow-400" />
+                <span className="text-[11px] font-black text-gray-500 uppercase tracking-widest">{Math.floor(stats.currentLevelXp)} / {Math.floor(stats.nextLevelXp)} XP</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex justify-between items-end">
+              <span className="text-[11px] font-black text-white/40 uppercase tracking-[0.2em]">Overall Proficiency</span>
+              <span className="text-2xl font-black text-white">{Math.round(stats.progress)}%</span>
+            </div>
+            <div className="h-4 bg-white/[0.03] rounded-full overflow-hidden border border-white/5 p-1">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${stats.progress}%` }}
+                className="h-full bg-gradient-to-r from-indigo-600 via-purple-500 to-indigo-400 rounded-full shadow-[0_0_15px_rgba(99,102,241,0.5)]"
+              />
             </div>
           </div>
         </div>
 
-        {/* Level Stats */}
-        <div className="flex-1 w-full space-y-5">
-          <div className="flex justify-between items-end">
-             <div>
-                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-500 mb-1.5 flex items-center gap-2">
-                   Current Rank
-                   <span className="inline-block w-8 h-[1px] bg-white/5" />
-                </h3>
-                <div className="flex items-center gap-4">
-                   <h2 className="text-3xl font-black text-white tracking-tight">{stats.tier} Scholar</h2>
-                   <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/5 border border-emerald-500/10 rounded-xl">
-                      <TrendingUp size={13} className="text-emerald-500" strokeWidth={3} />
-                      <span className="text-[11px] font-black text-emerald-500 uppercase tracking-tighter">+14% Focus</span>
-                   </div>
+        {/* Right Column: Skill Matrix */}
+        <div className="space-y-6 pt-4">
+          <p className="text-[10px] font-black text-gray-500 uppercase tracking-[0.4em] mb-4">Neural Analytics</p>
+          {skills.map((skill, idx) => (
+            <div key={idx} className="space-y-2">
+              <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
+                <div className="flex items-center gap-3">
+                  <skill.icon size={14} className={skill.color} />
+                  <span className="text-white/60">{skill.name}</span>
                 </div>
-             </div>
-             <div className="text-right flex flex-col items-end">
-                <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5">{Math.floor(stats.nextLevelXp - stats.currentLevelXp)} XP TO NEXT LEVEL</span>
-                <span className="text-xs font-bold text-gray-300 tabular-nums">{Math.floor(stats.currentLevelXp)} / {Math.floor(stats.nextLevelXp)}</span>
-             </div>
-          </div>
-
-          <div className="relative h-4 bg-white/[0.03] rounded-2xl p-1 border border-white/[0.05]">
-             <motion.div 
-               initial={{ width: 0 }}
-               animate={{ width: `${stats.progress}%` }}
-               transition={{ duration: 1.5, ease: "circOut" }}
-               className="h-full rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.4)] relative"
-             />
-          </div>
-
-          <div className="flex justify-between text-[11px] font-black text-gray-600 uppercase tracking-widest">
-             <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500/40" />
-                Level {stats.level}
-             </div>
-             <div className="flex items-center gap-2">
-                Level {stats.level + 1}
-                <div className="w-1.5 h-1.5 rounded-full bg-white/5" />
-             </div>
-          </div>
-        </div>
-
-        {/* XP Summary Side */}
-        <div className="hidden lg:flex flex-col items-center justify-center pl-10 ml-4 border-l border-white/5 min-w-[140px]">
-           <div className="w-10 h-10 rounded-full bg-indigo-500/5 flex items-center justify-center mb-3">
-              <Sparkles size={18} className="text-indigo-500" />
-           </div>
-           <span className="text-2xl font-black text-white tabular-nums tracking-tighter">{stats.xp}</span>
-           <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] mt-1 text-center">Lifetime XP</span>
+                <span className="text-white">{skill.value}%</span>
+              </div>
+              <div className="h-1.5 bg-white/[0.03] rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: `${skill.value}%` }}
+                  transition={{ delay: 0.3 + idx * 0.1 }}
+                  className={`${skill.bar} h-full rounded-full`}
+                />
+              </div>
+            </div>
+          ))}
+          
+          <button className="w-full mt-4 py-3 bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 rounded-xl transition-all group">
+            <div className="flex items-center justify-center gap-2 text-[10px] font-black text-gray-500 group-hover:text-white uppercase tracking-widest">
+              <TrendingUp size={14} />
+              View Full Talent Tree
+            </div>
+          </button>
         </div>
       </div>
+
+      {/* Gloss Effect */}
+      <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
     </div>
   );
 }

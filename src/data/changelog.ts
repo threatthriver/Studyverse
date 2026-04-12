@@ -11,6 +11,159 @@ export interface ChangeEntry {
 
 export const CHANGELOG_DATA: ChangeEntry[] = [
   {
+    version: "v1.4.1",
+    date: "April 13, 2026",
+    title: "Command Center Refinement & Mesh Stability",
+    type: "patch",
+    changes: [
+      {
+        category: "Fixes",
+        items: [
+          "Control Bar Structural Integrity: Resolved a critical nesting bug in the BottomBar component where media controls were being rendered outside the primary container, causing visual misalignment and stacking issues.",
+          "Mobile Data Awareness: Fixed a conditional rendering inconsistency in the mobile data warning banner."
+        ]
+      },
+      {
+        category: "UI/UX",
+        items: [
+          "Ultra-Premium Glassmorphism Phase 3: Upgraded the main control bar with a high-density `backdrop-blur-2xl` and a refined `bg-[#0d0e14]/90` obsidian-glass aesthetic.",
+          "Responsive Layout Hardening: Standardized the control bar dimensions to `h-[56px]` with improved horizontal spacing and shrink-to-fit logic for mobile devices.",
+          "Interaction Visualizers: Added smooth layout transitions and hover-scale effects to Hardware Control states (Mic/Video/Color)."
+        ]
+      }
+    ]
+  },
+  {
+    version: "v1.4.0",
+    date: "April 11, 2026",
+    title: "Premium Exit Journey & Real-Time Discovery",
+    type: "patch",
+    changes: [
+      {
+        category: "Features",
+        items: [
+          "Dynamic Exit Suggestions: The 'Leaving so soon?' overlay now features live Firestore integration, suggesting the top 3 most active public hubs in real-time.",
+          "Instant Hub Navigation: Implemented seamless 'Room Jumping' logic—you can now transition directly from one study room to another via the exit suggestions without returning to the main dashboard."
+        ]
+      },
+      {
+        category: "UI/UX",
+        items: [
+          "Ultra-Premium Glassmorphism: Reimagined the exit journey with high-density backdrop-filters, custom glow shaders, and actual room thumbnails.",
+          "Physics-Driven Motion: Integrated spring-loaded stagger animations and shared-element transitions for a fluid exit/navigation flow.",
+          "Enhanced Visual Hierarchy: Refined typography and layout density to match the 'State of the Art' design system."
+        ]
+      }
+    ]
+  },
+  {
+    version: "v1.3.9",
+    date: "April 11, 2026",
+    title: "Mesh Signaling & Video Grid",
+    type: "patch",
+    changes: [
+      {
+        category: "Features",
+        items: [
+          "Room Video Grid (Tiles Mode): Implemented the missing 'tiles' view rendering engine. Users can now switch between immersive backgrounds and a responsive, glassmorphic video grid for all participants.",
+          "Signaling Robustness: Resolved a stale closure bug in the peer signaling stack using a real-time presence reference, ensuring 100% reliable handshakes between session participants."
+        ]
+      },
+      {
+        category: "Fixes",
+        items: [
+          "Participation Continuity: Implemented automatic room entry for users who have already joined via the lobby, eliminating the redundant 'Enter Room' overlay during active sessions.",
+          "Optimized Data Fetching: Refactored participant profile hydration to use a batch-aware diffing logic, preventing redundant Firestore document reads during rapid room state updates."
+        ]
+      },
+      {
+        category: "UI/UX",
+        items: [
+          "Immersive Mesh Controls: Refined the transition between background and grid modes with shared-element physics and improved visual feedback."
+        ]
+      }
+    ]
+  },
+  {
+    version: "v1.3.8",
+    date: "April 11, 2026",
+    title: "Performance Optimization & UI Polish",
+    type: "patch",
+    changes: [
+      {
+        category: "Fixes",
+        items: [
+          "Listener Scalability: Optimized participant profile tracking in PublicRooms by preventing mass re-subscriptions, significantly reducing Firestore read overhead.",
+          "Atomic Data Integrity: Migrated room joining and participant increments to use Firestore `arrayUnion` and `increment`, eliminating race conditions when multiple users join simultaneously.",
+          "Async Lifecycle Safety: Implemented mounted-state checks for discovery suggestions to prevent memory leaks and state updates on unmounted components.",
+          "Consolidated Creation: Optimized the room creation flow by merging room setup and participant initialization into a single atomic document write."
+        ]
+      },
+      {
+        category: "UI/UX",
+        items: [
+          "Sidebar Aesthetics: Refined the collapsed sidebar by hiding the project logo and using perfectly circular action buttons to match system-wide design standards.",
+          "Trigger Hydration Sync: Standardized sidebar tooltips to use the 'render' prop pattern, ensuring structural consistency and preventing DOM nesting hydration warnings."
+        ]
+      }
+    ]
+  },
+  {
+    version: "v1.3.7",
+    date: "April 11, 2026",
+    title: "Visual Excellence Phase 2",
+    type: "minor",
+    changes: [
+      {
+        category: "UI/UX",
+        items: [
+          "Operational Command Center: Reimagined the Study Hub header as a high-fidelity operational dashboard with high-density glassmorphic metrics.",
+          "Ultra-Premium Room Cards: Redesigned room discovery cards with dynamic zoom effects, glossy reflections, and scale-aware interactive states.",
+          "Global Glassmorphism: Implemented a standardized `glass-morphism` utility across the application for consistent, high-end translucency.",
+          "Glow-Effect Depth: Introduced `glow-card` interactive borders that respond to user motion, adding a layer of tactile feedback to the discovery grid.",
+          "Micro-Animation Engine: Added spring-loaded transitions and parallax-style depth to room assets, making the hub feel alive and responsive."
+        ]
+      },
+      {
+        category: "Improvements",
+        items: [
+          "Navigation Fluidity: Refined the Hub-to-Room transition with improved timing and layout stability.",
+          "Performance-Ready Shaders: Optimized CSS-based backdrop filters to maintain 60FPS even with high-density card grids."
+        ]
+      }
+    ]
+  },
+  {
+    version: "v1.3.6",
+    date: "April 11, 2026",
+    title: "Mastery, Intensity & Social Pulse",
+    type: "major",
+    changes: [
+      {
+        category: "Features",
+        items: [
+          "Mastery System (Phase 2): Integrated a dynamic leveling and XP system. Users now earn XP for focus time and task completion, progressing through ranks from Bronze Novice to Platinum Legend.",
+          "Activity Pulse Heatmap: Visualized productivity with a high-density 28-day intensity heatmap synced to real study sessions.",
+          "Dynamic Social Pulse: Replaced static social elements with a live activity feed showing room entries, task masteries, and streak milestones from your study network."
+        ]
+      },
+      {
+        category: "UI/UX",
+        items: [
+          "Gamified Room Feedback: Introduced interactive floating 'EXP +50' UI elements that trigger upon task completion to provide immediate focused satisfaction.",
+          "Hub Architecture Evolution: Redesigned the main Study Hub into a data-driven command center with integrated mastery and activity insights."
+        ]
+      },
+      {
+        category: "Improvements",
+        items: [
+          "Telemetry Precision: Enhanced study session heartbeat to record millisecond-accurate focus data, ensuring the activity heatmap reflects true effort.",
+          "Mastery Arithmetic: Implemented a non-linear leveling curve in the global mastery library to reward long-term dedication."
+        ]
+      }
+    ]
+  },
+  {
     version: "v1.3.5",
     date: "April 11, 2026",
     title: "Permission Paradox & Hydration Sync",

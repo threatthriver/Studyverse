@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Users, Shield, Headphones, MonitorOff, ChevronRight, X, Video, VideoOff, Mic, MicOff, Settings2, Sparkles } from "lucide-react";
+import { Users, Shield, Headphones, MonitorOff, ChevronRight, X, Video, VideoOff, Mic as MicIcon, MicOff as MicOffIcon, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -57,17 +57,28 @@ export const JoinRoomOverlay = ({
             >
               <AnimatePresence mode="wait">
                 {isVideoOn && stream ? (
-                  <motion.video
-                    key="active-video"
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="w-full h-full object-cover scale-x-[-1]"
-                  />
+                  <motion.div className="relative w-full h-full">
+                    <motion.video
+                      key="active-video"
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="w-full h-full object-cover scale-x-[-1]"
+                    />
+                    {/* Live Camera Badge */}
+                    <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500/20 backdrop-blur-md px-3 py-1.5 rounded-full border border-emerald-500/40">
+                      <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Camera Live</span>
+                    </div>
+                    {/* Mirror indicator */}
+                    <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-2 py-1 rounded-full border border-white/10">
+                      <span className="text-[9px] text-white/40 font-medium">Mirrored</span>
+                    </div>
+                  </motion.div>
                 ) : (
                   <motion.div 
                     key="camera-off"
@@ -79,6 +90,12 @@ export const JoinRoomOverlay = ({
                     {/* Abstract Grid Pattern */}
                     <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:24px_24px]" />
                     
+                    {/* Animated rings when camera is off */}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="w-40 h-40 rounded-full border-2 border-white/5 animate-pulse" />
+                      <div className="absolute w-32 h-32 rounded-full border-2 border-white/5 animate-pulse delay-75" />
+                    </div>
+                    
                     <div className="relative">
                       <div className="w-32 h-32 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4 backdrop-blur-xl">
                         <MonitorOff size={40} className="text-white/20" />
@@ -87,18 +104,18 @@ export const JoinRoomOverlay = ({
                         <VideoOff size={16} className="text-red-400" />
                       </div>
                     </div>
-                    <p className="text-white/40 font-bold tracking-widest text-[11px] uppercase">Camera is off</p>
+                    <p className="text-white/40 font-bold tracking-widest text-[11px] uppercase mt-4">Camera is off</p>
                   </motion.div>
                 )}
               </AnimatePresence>
 
               {/* In-Preview Hardware Toggles */}
-              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black/40 backdrop-blur-2xl p-2 rounded-2xl border border-white/10 opacity-0 group-hover:opacity-100 transition-all duration-300">
+              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black/60 backdrop-blur-2xl p-2.5 rounded-2xl border border-white/10 opacity-0 group-hover:opacity-100 transition-all duration-300">
                 <button 
                   onClick={onToggleVideo}
                   className={cn(
                     "p-3 rounded-xl transition-all active:scale-90",
-                    isVideoOn ? "bg-white/10 text-white hover:bg-white/20" : "bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                    isVideoOn ? "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/30" : "bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30"
                   )}
                 >
                   {isVideoOn ? <Video size={18} /> : <VideoOff size={18} />}
@@ -107,19 +124,38 @@ export const JoinRoomOverlay = ({
                   onClick={onToggleMic}
                   className={cn(
                     "p-3 rounded-xl transition-all active:scale-90",
-                    isMicOn ? "bg-white/10 text-white hover:bg-white/20" : "bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                    isMicOn ? "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/30" : "bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30"
                   )}
                 >
-                  {isMicOn ? <Mic size={18} /> : <MicOff size={18} />}
+                  {isMicOn ? <MicIcon size={18} /> : <MicOffIcon size={18} />}
                 </button>
               </div>
 
-              {/* Status Badge */}
-              <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/40 backdrop-blur-xl px-3 py-1.5 rounded-full border border-white/10">
-                <div className={cn("w-1.5 h-1.5 rounded-full", isMicOn ? "bg-emerald-500 animate-pulse" : "bg-red-500")} />
-                <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                  {isMicOn ? "Mic Live" : "Mic Muted"}
-                </span>
+              {/* Status Badges */}
+              <div className="absolute top-6 left-6 flex items-center gap-3">
+                {/* Mic Status */}
+                <div className={cn(
+                  "flex items-center gap-2 px-3 py-1.5 rounded-full border backdrop-blur-xl",
+                  isMicOn 
+                    ? "bg-emerald-500/10 border-emerald-500/30" 
+                    : "bg-red-500/10 border-red-500/30"
+                )}>
+                  <div className={cn(
+                    "w-1.5 h-1.5 rounded-full",
+                    isMicOn ? "bg-emerald-500 animate-pulse" : "bg-red-500"
+                  )} />
+                  <span className="text-[10px] font-black uppercase tracking-widest">
+                    {isMicOn ? "Mic Live" : "Muted"}
+                  </span>
+                </div>
+                
+                {/* Camera Status */}
+                {isVideoOn && (
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 backdrop-blur-xl">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Video</span>
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>

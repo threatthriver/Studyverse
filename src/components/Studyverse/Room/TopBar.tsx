@@ -68,7 +68,7 @@ export const TopBar = React.forwardRef<HTMLDivElement, TopBarProps>(({
     <div 
       ref={ref} 
       {...props}
-      className="absolute top-6 left-4 right-4 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 bg-[#0b0f19] rounded-full flex justify-between lg:justify-start items-center p-1.5 px-2 z-20 shadow-2xl border border-white/5 h-[48px]"
+      className="bg-[#0b0f19] rounded-full flex justify-between lg:justify-start items-center p-1.5 px-2 shadow-2xl border border-white/5 h-[48px] w-auto min-w-[200px] max-w-[400px]"
     >
       <div className="flex items-center h-full">
         <Button 

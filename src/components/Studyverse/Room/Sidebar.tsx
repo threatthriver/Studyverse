@@ -38,24 +38,40 @@ export const Sidebar = ({
   isCosmoOpen,
   accentColor
 }: SidebarProps) => {
+  // Filter to show ONLY real participants currently in the room
+  const realParticipants = Object.values(presence).filter((p) => {
+    const profile = p as UserProfile;
+    return profile && profile.uid; // Only show if valid profile exists
+  }) as UserProfile[];
+
   return (
     <div className="hidden lg:flex absolute left-4 top-4 bottom-4 w-[80px] bg-[#060812] rounded-[32px] flex-col items-center py-5 gap-5 z-10 shadow-2xl border border-white/5 overflow-y-auto custom-scrollbar">
-      {/* Participant avatars */}
-      {(Object.values(presence) as UserProfile[]).map((p) => (
+      {/* Real participant avatars only - no fake/mock data */}
+      {realParticipants.map((p) => (
         <button 
           key={p.uid} 
           className="relative group outline-none"
+          aria-label={`${p.displayName}'s video`}
         >
           <ParticipantVideo 
             stream={p.uid === userUid ? stream : (p.peerId ? remoteStreams[p.peerId] : null)}
             isLocal={p.uid === userUid}
-            isVideoOn={p.isVideoOn ?? true}
-            isMicOn={p.isMicOn ?? true}
+            isVideoOn={p.isVideoOn ?? false}
+            isMicOn={p.isMicOn ?? false}
             profile={p}
             isOwner={p.uid === ownerId}
           />
         </button>
       ))}
+
+      {/* Show indicator if no participants */}
+      {realParticipants.length === 0 && (
+        <div className="flex flex-col items-center gap-2 px-2">
+          <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
+            <span className="text-white/30 text-xs">0</span>
+          </div>
+        </div>
+      )}
 
       <div className="w-full flex justify-center mt-2">
         <Button size="icon" variant="ghost" className="w-14 h-14 rounded-full bg-[#1c223a] hover:bg-[#283050] transition-colors border-none p-0 flex items-center justify-center">

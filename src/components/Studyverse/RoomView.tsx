@@ -26,6 +26,7 @@ interface RoomViewProps {
   user: User;
   roomId: string;
   onBack: () => void;
+  onJoinRoom?: (roomId: string) => void;
 }
 
 interface RoomData {
@@ -40,9 +41,14 @@ interface RoomData {
   accentColor?: string;
   currentScenery?: string;
   currentSceneryName?: string;
-  groupTimerTarget?: any; // Firestore Timestamp
+  category?: string;
+  imageUrl?: string;
+  groupTimerTarget?: { toDate: () => Date }; // Firestore Timestamp
   groupTimerIsRunning?: boolean;
   groupTimerPausedSeconds?: number;
+  // Global persistent timer fields
+  globalTimerStartedAt?: { toDate: () => Date } | number; // Firestore Timestamp or number
+  globalTimerDuration?: number; // Duration in seconds (e.g., 50*60 for 50 minutes)
 }
 
 interface Task {
@@ -50,7 +56,7 @@ interface Task {
   userId: string;
   text: string;
   completed: boolean;
-  reminderAt?: any; // Firestore Timestamp
+  reminderAt?: { toDate: () => Date } | Date; // Firestore Timestamp or Date
 }
 
 interface AppNotification {
@@ -67,9 +73,12 @@ interface UserProfile {
   peerId?: string;
   isMicOn?: boolean;
   isVideoOn?: boolean;
+  joinedAt?: {
+    toMillis: () => number;
+  };
 }
 
-export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
+export default function RoomView({ user, roomId, onBack, onJoinRoom }: RoomViewProps) {
   const [room, setRoom] = useState<RoomData | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [friends, setFriends] = useState<UserProfile[]>([]);
@@ -81,6 +90,7 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
   const [timeLeft, setTimeLeft] = useState(100 * 60);
   const [isMicOn, setIsMicOn] = useState(false);
   const [isVideoOn, setIsVideoOn] = useState(false);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [timerMode, setTimerMode] = useState<'group' | 'personal'>('group');
   const [focusMinutes, setFocusMinutes] = useState(50);
   const [breakMinutes, setBreakMinutes] = useState(10);
@@ -108,21 +118,31 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
   const [hasJoinedRoom, setHasJoinedRoom] = useState(false);
   const [currentScenery, setCurrentScenery] = useState("https://www.youtube.com/watch?v=CHFif_y2TyM");
   const [currentSceneryName, setCurrentSceneryName] = useState("Royal Library | Rain & Thunder");
+  const [isMobileData, setIsMobileData] = useState(false);
+  const [showMobileDataWarning, setShowMobileDataWarning] = useState(true);
   const [popovers, setPopovers] = useState({
     scenery: false,
     colors: false,
     audio: false,
     cosmo: false,
-    exit: false
+    exit: false,
+    settings: false
   });
-  
-  // const audioRef = useRef<HTMLAudioElement>(null); // Removed pre-set audio
+
+  // Gamification: EXP Popups
+  const [expPopups, setExpPopups] = useState<{ id: number; x: number; y: number; val: number }[]>([]);
   
   const peerRef = useRef<Peer | null>(null);
   const focusTimeRef = useRef(0);
   const dailyFocusRef = useRef(0);
   const streakUpdatedTodayRef = useRef(false);
   const hasJoinedRef = useRef(false);
+  const presenceRef_current = useRef<Record<string, UserProfile>>({}); // Ref for robust signaling
+  
+  // Global timer state - synced with Firestore
+  const [globalTimerStartedAt, setGlobalTimerStartedAt] = useState<number | null>(null);
+  const [globalTimerDuration, setGlobalTimerDuration] = useState<number>(50 * 60); // Default 50 minutes
+
 
   const getYouTubeID = (url: string) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
@@ -164,7 +184,7 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       id,
       title: `Achievement: ${title}`,
       message,
-      type: 'info' // Using info type but we will style it as achievement
+      type: 'info'
     }]);
   };
 
@@ -173,14 +193,6 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       triggerAchievement("Gold Taskmaster", "You completed 10 tasks");
     }
   }, [tasks]);
-
-  /* 
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = isYouTube ? 0 : roomVolume / 100;
-    }
-  }, [roomVolume, isYouTube]);
-  */ // Removed pre-set audio sync
 
   useEffect(() => {
     let currentStream: MediaStream | null = null;
@@ -278,19 +290,31 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
   useEffect(() => {
     if (!peerRef.current || !stream) return;
 
-    const presenceRef = collection(db, "rooms", roomId, "presence");
-    const unsubscribe = onSnapshot(presenceRef, (snapshot) => {
+    const presenceCollectionRef = collection(db, "rooms", roomId, "presence");
+    const unsubscribe = onSnapshot(presenceCollectionRef, (snapshot) => {
       const newPresence: Record<string, UserProfile> = {};
       const currentPeerIds = new Set<string>();
+      const now = Date.now();
+      const STALE_TIMEOUT_MS = 60000; // 60 seconds timeout for stale presence
 
       snapshot.forEach((doc) => {
         const data = doc.data() as UserProfile;
+        
+        // Filter out stale presence entries (older than 60 seconds without update)
+        const lastActivity = data.joinedAt?.toMillis() || 0;
+        const isStale = now - lastActivity > STALE_TIMEOUT_MS;
+        
+        if (isStale) {
+          console.log("Filtering stale presence for:", doc.id, "lastActivity:", lastActivity);
+          return; // Skip stale entries
+        }
+        
         newPresence[doc.id] = data;
         if (data.peerId) currentPeerIds.add(data.peerId);
 
         // Robust Signaling: Only the "newer" participant initiates the call.
-        // This prevents race conditions and double-calls.
-        const myJoinTime = (presence[user.uid] as any)?.joinedAt?.toMillis() || Date.now();
+        // We use the Ref to avoid stale closure issues with 'presence' state
+        const myJoinTime = (presenceRef_current.current[user.uid] as any)?.joinedAt?.toMillis() || Date.now();
         const theirJoinTime = (data as any).joinedAt?.toMillis() || 0;
 
         if (doc.id !== user.uid && data.peerId && !remoteStreams[data.peerId]) {
@@ -323,14 +347,16 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
         return changed ? next : prev;
       });
 
+      presenceRef_current.current = newPresence;
       setPresence(newPresence);
     });
 
     return () => unsubscribe();
-  }, [stream, roomId, user.uid]); // Removed remoteStreams to prevent re-subscribe loops
+  }, [stream, roomId, user.uid]); 
 
   useEffect(() => {
     if (peerRef.current?.id) {
+
       const presenceRef = doc(db, "rooms", roomId, "presence", user.uid);
       updateDoc(presenceRef, { isMicOn, isVideoOn }).catch(console.error);
     }
@@ -457,6 +483,52 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
     }
   };
 
+  const handleToggleScreenShare = async () => {
+    if (!isScreenSharing) {
+      try {
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenTrack = screenStream.getVideoTracks()[0];
+
+        screenTrack.onended = () => {
+          setIsScreenSharing(false);
+          if (stream) {
+            stream.getVideoTracks().forEach(t => {
+              stream.removeTrack(t);
+            });
+          }
+        };
+
+        if (stream) {
+          stream.addTrack(screenTrack);
+
+          if (peerRef.current) {
+            const conns = (peerRef.current as any).connections;
+            Object.values(conns).forEach((peerConns: any) => {
+              peerConns.forEach((conn: any) => {
+                if (conn.peerConnection) {
+                  const sender = (conn.peerConnection as RTCPeerConnection).getSenders().find(s => s.track?.kind === 'video');
+                  if (sender) sender.replaceTrack(screenTrack).catch(console.error);
+                }
+              });
+            });
+          }
+        }
+        setIsScreenSharing(true);
+      } catch (err) {
+        console.error("Failed to share screen", err);
+      }
+    } else {
+      if (stream) {
+        const oldTracks = stream.getVideoTracks();
+        oldTracks.forEach(t => {
+          t.stop();
+          stream.removeTrack(t);
+        });
+      }
+      setIsScreenSharing(false);
+    }
+  };
+
   const checkStreak = React.useCallback(async () => {
     const userRef = doc(db, "users", user.uid);
     const userSnap = await getDoc(userRef);
@@ -511,15 +583,31 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
         setSettingsDesc(data.description || "");
         setSettingsType(data.type || 'public');
 
+        if (data.participants?.includes(user.uid) && !hasJoinedRoom) {
+          console.log("Auto-Entering room as user is already in participants metadata...");
+          hasJoinedRef.current = true;
+          setHasJoinedRoom(true);
+        }
+
         if (data.participants && data.participants.length > 0) {
-          const profiles: UserProfile[] = [];
-          for (const uid of data.participants) {
-            const uSnap = await getDoc(doc(db, "users", uid));
-            if (uSnap.exists()) {
-              profiles.push(uSnap.data() as UserProfile);
+          // Optimized: Fetching participant profiles should be done once or cached
+          // For now, we rely on 'presence' which already has display data,
+          // but we keep 'participants' state for other UI components.
+          const currentUids = new Set(participants.map(p => p.uid));
+          const newUids = data.participants.filter(uid => !currentUids.has(uid));
+          
+          if (newUids.length > 0 || participants.length !== data.participants.length) {
+            const profiles: UserProfile[] = [];
+            for (const uid of data.participants) {
+              const uSnap = await getDoc(doc(db, "users", uid));
+              if (uSnap.exists()) {
+                profiles.push(uSnap.data() as UserProfile);
+              }
             }
+            setParticipants(profiles);
           }
-          setParticipants(profiles);
+        } else {
+          setParticipants([]);
         }
 
         // Sync global customization
@@ -527,13 +615,27 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
         if (data.currentScenery) setCurrentScenery(data.currentScenery);
         if (data.currentSceneryName) setCurrentSceneryName(data.currentSceneryName);
 
-        // Sync Group Timer
-        if (data.groupTimerIsRunning) {
+        // Sync Global Persistent Timer
+        if (data.globalTimerStartedAt) {
+          const startedAt = typeof data.globalTimerStartedAt === 'number' 
+            ? data.globalTimerStartedAt
+            : data.globalTimerStartedAt.toDate().getTime();
+          const duration = data.globalTimerDuration || (50 * 60);
+          setGlobalTimerStartedAt(startedAt);
+          setGlobalTimerDuration(duration);
+          
+          // Calculate current time left based on when timer started
+          const now = Date.now();
+          const elapsed = Math.floor((now - startedAt) / 1000);
+          const remaining = Math.max(0, duration - (elapsed % duration));
+          setTimeLeft(remaining);
+          setTimerRunning(true);
+        } else if (data.groupTimerIsRunning) {
+          // Fallback to old timer logic if global timer not set
           if (data.groupTimerTarget) {
             const target = data.groupTimerTarget.toDate().getTime();
             const now = Date.now();
             const remaining = Math.max(0, Math.floor((target - now) / 1000));
-            // Only sync if mode is group
             setTimerMode(prev => {
               if (prev === 'group') {
                 setTimeLeft(remaining);
@@ -598,6 +700,71 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       window.removeEventListener('beforeunload', leaveRoom);
     };
   }, [roomId, user.uid, leaveRoom]);
+
+  // Global Persistent Timer - runs continuously, calculates from Firestore timestamp
+  useEffect(() => {
+    if (!globalTimerStartedAt || !globalTimerDuration) return;
+
+    // Update timer every second based on global start time
+    const interval = setInterval(() => {
+      const now = Date.now();
+      const elapsed = Math.floor((now - globalTimerStartedAt) / 1000);
+      const remaining = Math.max(0, globalTimerDuration - (elapsed % globalTimerDuration));
+      setTimeLeft(remaining);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [globalTimerStartedAt, globalTimerDuration]);
+
+  // Update browser tab title with live timer
+  useEffect(() => {
+    if (!room || !hasJoinedRoom) return;
+
+    const formatTimerTitle = () => {
+      const minutes = Math.floor(timeLeft / 60);
+      const seconds = timeLeft % 60;
+      const timeStr = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      return `${timeStr} - ${room.title} | Studyverse`;
+    };
+
+    // Set initial title
+    document.title = formatTimerTitle();
+
+    // Update title every second
+    const titleInterval = setInterval(() => {
+      document.title = formatTimerTitle();
+    }, 1000);
+
+    // Cleanup: restore original title when leaving
+    return () => {
+      clearInterval(titleInterval);
+      document.title = 'Studyverse';
+    };
+  }, [timeLeft, room, hasJoinedRoom]);
+
+  // Network type detection for mobile data warning
+  useEffect(() => {
+    const checkConnection = () => {
+      const connection = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+      if (connection) {
+        const isMobile = connection.type === 'cellular' || connection.type === 'mobile';
+        setIsMobileData(isMobile);
+      } else {
+        const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isMobileDevice) {
+          setIsMobileData(true);
+        }
+      }
+    };
+
+    checkConnection();
+    
+    const connection = (navigator as any).connection;
+    if (connection) {
+      connection.addEventListener('change', checkConnection);
+      return () => connection.removeEventListener('change', checkConnection);
+    }
+  }, []);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -730,6 +897,15 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
         completed: newStatus
       });
 
+      if (newStatus) {
+        // Trigger EXP popup
+        const id = Date.now();
+        setExpPopups(prev => [...prev, { id, x: Math.random() * 40 + 30, y: Math.random() * 40 + 30, val: 50 }]);
+        setTimeout(() => {
+          setExpPopups(prev => prev.filter(p => p.id !== id));
+        }, 2000);
+      }
+
       // Update user stats
       const userRef = doc(db, "users", user.uid);
       await updateDoc(userRef, {
@@ -771,7 +947,9 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       const now = new Date();
       tasks.forEach(task => {
         if (task.reminderAt && !task.completed) {
-          const reminderDate = task.reminderAt.toDate ? task.reminderAt.toDate() : new Date(task.reminderAt);
+          const reminderDate = typeof task.reminderAt === 'object' && 'toDate' in task.reminderAt
+            ? task.reminderAt.toDate()
+            : new Date(task.reminderAt as Date);
           if (reminderDate <= now && now.getTime() - reminderDate.getTime() < 60000) {
             const notificationId = `reminder-${task.id}-${reminderDate.getTime()}`;
             setNotifications(prev => {
@@ -844,11 +1022,23 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
               
               if (!currentParticipants.includes(user.uid)) {
                 console.log("Updating room participants...");
-                await updateDoc(roomRef, {
+                
+                // Initialize global persistent timer if it doesn't exist
+                const updates: any = {
                   participants: arrayUnion(user.uid),
                   currentParticipants: increment(1),
                   lastActivity: serverTimestamp()
-                }).catch(err => {
+                };
+
+                // Set global timer if not already set
+                if (!data.globalTimerStartedAt) {
+                  const now = Date.now();
+                  updates.globalTimerStartedAt = now;
+                  updates.globalTimerDuration = focusMinutes * 60; // Use current focus minutes
+                  console.log("Initializing global persistent timer...");
+                }
+
+                await updateDoc(roomRef, updates).catch(err => {
                   console.warn("Soft error updating participants:", err);
                 });
 
@@ -956,6 +1146,38 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
           referrerPolicy="no-referrer"
         />
       )}
+
+      {/* Main Content Area / Video Grid */}
+      <AnimatePresence>
+        {viewMode === 'tiles' && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-0 flex items-center justify-center p-8 lg:p-24 lg:pl-[120px] lg:pr-[360px]"
+          >
+            <div className={cn(
+              "grid gap-4 w-full h-full max-h-[80vh] items-center justify-center content-center",
+              Object.keys(presence).length <= 1 ? "grid-cols-1 max-w-2xl" : 
+              Object.keys(presence).length <= 2 ? "grid-cols-1 md:grid-cols-2 max-w-4xl" : 
+              Object.keys(presence).length <= 4 ? "grid-cols-2 max-w-4xl" : 
+              "grid-cols-2 md:grid-cols-3 xl:grid-cols-4 max-w-7xl"
+            )}>
+              {Object.values(presence).map((p) => (
+                <div key={p.uid} className="w-full h-full min-h-[180px]">
+                  <VideoTile 
+                   stream={p.uid === user.uid ? stream : (p.peerId ? remoteStreams[p.peerId] : null)}
+                   isLocal={p.uid === user.uid}
+                   isVideoOn={p.isVideoOn ?? false}
+                   isMicOn={p.isMicOn ?? false}
+                   profile={p}
+                  />
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Overlays / Popovers */}
       <AnimatePresence>
@@ -1084,7 +1306,15 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
             } 
           />
           <PopoverContent className="bg-transparent border-none p-0 shadow-none -mt-4" side="bottom" align="center" sideOffset={20}>
-            <ExitPopover onBack={handleExit} onClose={() => setPopovers(p => ({ ...p, exit: false }))} />
+            <ExitPopover 
+              onBack={handleExit} 
+              onClose={() => setPopovers(p => ({ ...p, exit: false }))}
+              onJoinRoom={(id) => {
+                setPopovers(p => ({ ...p, exit: false }));
+                onJoinRoom?.(id);
+              }}
+              currentRoomId={roomId}
+            />
           </PopoverContent>
         </Popover>
       </div>
@@ -1120,11 +1350,21 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
           onResetTimer={async (mins) => {
             if (timerMode === 'group') {
               const roomRef = doc(db, "rooms", roomId);
+              // Update global persistent timer
+              const now = Date.now();
               await updateDoc(roomRef, {
+                globalTimerStartedAt: now,
+                globalTimerDuration: mins * 60,
+                // Keep old fields for backward compatibility
                 groupTimerIsRunning: false,
                 groupTimerPausedSeconds: mins * 60,
                 groupTimerTarget: null
               });
+              // Update local state immediately
+              setGlobalTimerStartedAt(now);
+              setGlobalTimerDuration(mins * 60);
+              setTimeLeft(mins * 60);
+              setTimerRunning(true);
             } else {
               setPersonalTimeLeft(mins * 60);
               setTimerRunning(false);
@@ -1218,19 +1458,23 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
           <PopoverTrigger 
             nativeButton={false}
             render={
-              <BottomBar 
+              <BottomBar
                 isVideoOn={isVideoOn}
                 isMicOn={isMicOn}
                 onToggleVideo={handleToggleVideo}
                 onToggleMic={handleToggleMic}
+                onToggleScreenShare={handleToggleScreenShare}
                 volume={roomVolume}
                 onVolumeChange={setRoomVolume}
                 onSceneryOpen={() => setPopovers(p => ({ ...p, scenery: true, colors: false, audio: false }))}
                 onColorsOpen={() => setPopovers(p => ({ ...p, colors: true, scenery: false, audio: false }))}
                 onAudioOpen={() => setPopovers(p => ({ ...p, audio: !popovers.audio }))}
+                onSettingsOpen={() => setIsSettingsOpen(true)}
                 accentColor={accentColor}
                 currentSceneryUrl={currentScenery}
                 sceneryName={currentSceneryName}
+                isMobileData={isMobileData && showMobileDataWarning}
+                onDismissMobileWarning={() => setShowMobileDataWarning(false)}
               />
             } 
           />
@@ -1255,6 +1499,23 @@ export default function RoomView({ user, roomId, onBack }: RoomViewProps) {
       </div>
 
       {/* Removed pre-set audio tag */}
+      <AnimatePresence>
+        {expPopups.map((popup) => (
+          <motion.div
+            key={popup.id}
+            initial={{ opacity: 0, y: 0, scale: 0.5 }}
+            animate={{ opacity: 1, y: -100, scale: 1.2 }}
+            exit={{ opacity: 0 }}
+            className="fixed pointer-events-none z-[9999] flex items-center gap-1.5"
+            style={{ left: `${popup.x}%`, top: `${popup.y}%` }}
+          >
+            <div className="bg-gradient-to-br from-indigo-500 to-purple-600 px-3 py-1 rounded-full shadow-[0_0_20px_rgba(99,102,241,0.5)] border border-white/20 flex items-center gap-1.5">
+               <Sparkles size={14} className="text-yellow-300 fill-yellow-300/20" />
+               <span className="text-sm font-black text-white tabular-nums">+{popup.val} EXP</span>
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

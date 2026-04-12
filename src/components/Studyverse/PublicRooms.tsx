@@ -21,7 +21,9 @@ import {
   limit, 
   updateDoc,
   setDoc,
-  getDoc
+  getDoc,
+  arrayUnion,
+  increment
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
@@ -218,12 +220,15 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
     });
 
     // Fetch Suggested Friends based on goals and room activity
+    let isMounted = true;
     const fetchSuggestions = async () => {
       try {
         const usersRef = collection(db, "users");
         const qUsers = query(usersRef, limit(20));
         const querySnapshot = await getDocs(qUsers);
         
+        if (!isMounted) return;
+
         // Get current user's goals
         const currentUserSnap = await getDocs(query(usersRef, where("uid", "==", user.uid)));
         const currentUserGoals = currentUserSnap.docs[0]?.data()?.studyGoals || [];
@@ -247,6 +252,8 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
           }
         });
 
+        if (!isMounted) return;
+
         // Sort by score and take top 5
         const sortedSuggestions = suggestions
           .sort((a, b) => b.score - a.score)
@@ -260,6 +267,7 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
     fetchSuggestions();
 
     return () => {
+      isMounted = false;
       unsubscribeUser();
       unsubscribeRooms();
       unsubscribeRequests();
@@ -289,15 +297,15 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
   }, [friendIds]);
 
   useEffect(() => {
-    const participantUnsubscribes: Array<() => void> = [];
-    const seenIds = new Set<string>();
-
+    // Only subscribe to participants we haven't seen yet to avoid mass re-subscriptions
+    const newUnsubscribes: Array<() => void> = [];
+    
     rooms.forEach((room) => {
       const participantIds = (room.participants?.length ? room.participants : room.ownerId ? [room.ownerId] : []).slice(0, 4);
 
       participantIds.forEach((participantId) => {
-        if (seenIds.has(participantId)) return;
-        seenIds.add(participantId);
+        // Check if we already have a listener for this participant
+        if (participantCache[participantId]) return;
 
         const unsubscribeParticipant = onSnapshot(doc(db, "users", participantId), (snap) => {
           if (snap.exists()) {
@@ -308,14 +316,14 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
           }
         });
 
-        participantUnsubscribes.push(unsubscribeParticipant);
+        newUnsubscribes.push(unsubscribeParticipant);
       });
     });
 
     return () => {
-      participantUnsubscribes.forEach((unsubscribe) => unsubscribe());
+      newUnsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-  }, [rooms]);
+  }, [rooms, participantCache]);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,14 +340,12 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
         category: newRoomCategory,
         capacity: 10,
         imageUrl: `https://picsum.photos/seed/${Math.random()}/400/300`,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        participants: [user.uid],
+        currentParticipants: 1
       };
 
       const docRef = await addDoc(collection(db, "rooms"), roomData);
-      await updateDoc(doc(db, "rooms", docRef.id), {
-        participants: [user.uid],
-        currentParticipants: 1
-      });
       
       if (newRoomType === 'locked' && newRoomPassword) {
         await setDoc(doc(db, "roomSecrets", docRef.id), {
@@ -384,8 +390,8 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
       }
 
       await updateDoc(roomRef, {
-        participants: [...currentParticipants, user.uid],
-        currentParticipants: currentParticipants.length + 1
+        participants: arrayUnion(user.uid),
+        currentParticipants: increment(1)
       });
       onJoinRoom(room.id);
     } catch (error) {
@@ -419,8 +425,8 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
       const currentParticipants = (data.participants || []);
       
       await updateDoc(roomRef, {
-        participants: [...currentParticipants, user.uid],
-        currentParticipants: currentParticipants.length + 1
+        participants: arrayUnion(user.uid),
+        currentParticipants: increment(1)
       });
 
       setJoiningRoom(null);
@@ -884,7 +890,7 @@ export default function PublicRooms({ user, onJoinRoom }: PublicRoomsProps) {
                   ))}
                   <motion.div 
                     whileHover={{ scale: 1.1 }}
-                    whileActive={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.95 }}
                     className="w-10 h-10 rounded-2xl border-2 border-dashed border-white/10 bg-white/[0.02] flex items-center justify-center text-gray-500 cursor-pointer hover:border-indigo-500/50 hover:text-indigo-400 transition-all shadow-sm"
                   >
                     <Plus size={16} />

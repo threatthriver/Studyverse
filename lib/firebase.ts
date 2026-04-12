@@ -1,7 +1,18 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, where, onSnapshot, getDocs, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from "../firebase-applet-config.json";
+
+// Use environment variables for Firebase configuration
+const firebaseConfig = {
+  projectId: (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || "gen-lang-client-0156849703",
+  appId: (import.meta as any).env?.VITE_FIREBASE_APP_ID || "1:751554965911:web:70229ee11e847f864194d2",
+  apiKey: (import.meta as any).env?.VITE_FIREBASE_API_KEY || "AIzaSyA59eEVZEyUPQ80qN9iWmcSwsZV939eiU0",
+  authDomain: (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || "gen-lang-client-0156849703.firebaseapp.com",
+  firestoreDatabaseId: (import.meta as any).env?.VITE_FIREBASE_FIRESTORE_DATABASE_ID || "ai-studio-40ba5fde-3b09-4062-bebb-db4a26d7ab34",
+  storageBucket: (import.meta as any).env?.VITE_FIREBASE_STORAGE_BUCKET || "gen-lang-client-0156849703.firebasestorage.app",
+  messagingSenderId: (import.meta as any).env?.VITE_FIREBASE_MESSAGING_SENDER_ID || "751554965911",
+  measurementId: (import.meta as any).env?.VITE_FIREBASE_MEASUREMENT_ID || ""
+};
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
