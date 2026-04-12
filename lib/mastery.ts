@@ -13,7 +13,8 @@ export function calculateMastery(totalFocusTimeHours: number, totalTasksComplete
   
   // Leveling Curve: XP = 500 * (level - 1)^1.5
   // Inverse: Level = (XP / 500)^(1/1.5) + 1
-  let level = Math.floor(Math.pow(xp / 500, 1 / 1.5)) + 1;
+  // We add a tiny epsilon to handle floating point precision errors (e.g. Math.pow(8, 2/3) = 3.9999999999999996)
+  let level = Math.floor(Math.pow(xp / 500, 1 / 1.5) + 1e-9) + 1;
   if (xp < 500) level = 1;
 
   const getXpForLevel = (lvl: number) => {

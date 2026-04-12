@@ -6,6 +6,7 @@ import { useFirebase } from './FirebaseProvider';
 import { ArrowLeft, Play, Pause, RotateCcw, Send, CheckCircle2, Circle, Plus, X, Users, Settings, Video, Mic, Monitor, MoreHorizontal, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { handleFirestoreError, OperationType } from '../utils';
+import { formatTime, SECONDS_IN_MINUTE } from '../lib/utils';
 
 interface StudyRoomProps {
   roomId: string;
@@ -89,15 +90,9 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({ roomId, onLeave }) => {
 
   const resetTimer = async () => {
     await updateDoc(doc(db, 'rooms', roomId), {
-      currentTimer: 25 * 60,
+      currentTimer: 25 * SECONDS_IN_MINUTE,
       isTimerRunning: false
     });
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   const sendMessage = async (e: React.FormEvent) => {
@@ -275,7 +270,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({ roomId, onLeave }) => {
             <Settings size={14} className="text-gray-500" />
           </div>
           <div className="text-6xl font-black text-center mb-6 font-mono tracking-tighter text-white">
-            {formatTime(room.currentTimer)}
+            {formatTime(room.currentTimer, true)}
           </div>
           <div className="flex justify-center gap-4">
             <button
