@@ -475,10 +475,14 @@ service cloud.firestore {
       return newP.diff(oldP).affectedKeys().hasOnly([uid]) &&
         (entry == null ||
           (entry is map &&
-            entry.keys().hasOnly(['initials', 'name', 'lastSeen']) &&
+            entry.keys().hasOnly(['initials', 'name', 'lastSeen', 'session', 'cam', 'mic', 'screen']) &&
             entry.initials is string && entry.initials.size() <= 4 &&
             entry.name is string && entry.name.size() <= 60 &&
-            entry.lastSeen == request.time));
+            entry.lastSeen == request.time &&
+            (!('session' in entry) || (entry.session is string && entry.session.size() <= 64)) &&
+            (!('cam' in entry) || entry.cam is bool) &&
+            (!('mic' in entry) || entry.mic is bool) &&
+            (!('screen' in entry) || entry.screen is bool)));
     }
 
     function isValidRoomMessage(data) {
@@ -643,6 +647,35 @@ service cloud.firestore {
         );
 
       allow delete: if isAuthenticated() && resource.data.hostUid == request.auth.uid;
+
+      // ===============================================================
+      // WebRTC signalling: rooms/{roomId}/signals/{sigId}
+      // One offer or answer (SDP) from one member to another. Only the two
+      // people involved can read or delete it; it is never updated.
+      // ===============================================================
+      match /signals/{sigId} {
+        allow get, list: if isAuthenticated() &&
+          (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+
+        allow create: if isAuthenticated() &&
+          roomExists(roomId) &&
+          request.auth.uid in getRoom(roomId).data.participantUids &&
+          request.resource.data.keys().hasOnly(['from', 'to', 'fromSession', 'toSession', 'type', 'sdp', 'createdAt']) &&
+          request.resource.data.keys().hasAll(['from', 'to', 'fromSession', 'toSession', 'type', 'sdp', 'createdAt']) &&
+          request.resource.data.from == request.auth.uid &&
+          request.resource.data.to is string && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 128 &&
+          request.resource.data.to != request.auth.uid &&
+          request.resource.data.fromSession is string && request.resource.data.fromSession.size() <= 64 &&
+          request.resource.data.toSession is string && request.resource.data.toSession.size() <= 64 &&
+          request.resource.data.type in ['offer', 'answer'] &&
+          request.resource.data.sdp is string && request.resource.data.sdp.size() <= 40000 &&
+          request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isAuthenticated() &&
+          (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      }
 
       // ===============================================================
       // 4. Room Chat Messages: rooms/{roomId}/messages/{msgId}

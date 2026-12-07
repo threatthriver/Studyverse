@@ -70,6 +70,18 @@ export interface RoomPresenceEntry {
   name: string;
   /** Firestore Timestamp; null while a local write is still pending. */
   lastSeen: { toMillis: () => number } | null;
+  /** Media session id for WebRTC (changes on every room entry / reload). */
+  session?: string;
+  cam?: boolean;
+  mic?: boolean;
+  screen?: boolean;
+}
+
+export interface PresenceMediaState {
+  session: string;
+  cam: boolean;
+  mic: boolean;
+  screen: boolean;
 }
 
 export interface PublicRoom {

@@ -42,6 +42,7 @@ import {
   SubjectTag,
   TodoItem,
   UserProfile,
+  PresenceMediaState,
 } from '@/types/study';
 
 export interface RoomChatMessage {
@@ -168,7 +169,7 @@ interface StoreContextValue {
   deleteRoom: (roomId: string) => Promise<void>;
   joinRoom: (roomId: string) => Promise<void>;
   leaveRoomPresence: (roomId: string) => Promise<void>;
-  heartbeatRoomPresence: (roomId: string) => Promise<void>;
+  heartbeatRoomPresence: (roomId: string, media?: PresenceMediaState) => Promise<void>;
   toggleFavoriteRoom: (roomId: string) => Promise<void>;
   subscribeRoomMessages: (
     roomId: string,
@@ -320,9 +321,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Public rooms + user's own rooms (real-time required for live virtual rooms)
       let publicList: PublicRoom[] = [];
       let hostedList: PublicRoom[] = [];
+      // Rooms this user is a member of (e.g. someone else's private room
+      // joined via invite link). Without this, members of private rooms only
+      // ever had the snapshot they opened with: no live presence, timer,
+      // settings or video for them.
+      let memberList: PublicRoom[] = [];
       const mergeRooms = () => {
         const byId = new Map<string, PublicRoom>();
-        for (const r of [...hostedList, ...publicList]) {
+        for (const r of [...memberList, ...hostedList, ...publicList]) {
           byId.set(r.id, r);
         }
         const merged = Array.from(byId.values()).sort((a, b) =>
@@ -330,6 +336,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         );
         setState((prev) => ({ ...prev, rooms: merged }));
       };
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'rooms'), where('participantUids', 'array-contains', user.uid)),
+          (snap) => {
+            memberList = snap.docs.map((d) => ({ ...(d.data() as PublicRoom), id: d.id }));
+            mergeRooms();
+          },
+          onSnapErr
+        )
+      );
 
       unsubs.push(
         onSnapshot(
@@ -914,7 +931,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Liveness heartbeat. Online status is derived from how recent lastSeen is
   // (src/lib/presence.ts), so a missed leave write can no longer leave a ghost.
   const heartbeatRoomPresence = useCallback(
-    async (roomId: string) => {
+    async (roomId: string, media?: PresenceMediaState) => {
       const uid = state.uid;
       if (!uid) return;
       await updateDoc(doc(db, 'rooms', roomId), {
@@ -922,6 +939,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           initials: (state.initials || '?').slice(0, 4),
           name: (state.displayName || 'Scholar').slice(0, 60),
           lastSeen: serverTimestamp(),
+          ...(media
+            ? {
+                session: media.session.slice(0, 64),
+                cam: media.cam,
+                mic: media.mic,
+                screen: media.screen,
+              }
+            : {}),
         },
       }).catch(() => {});
     },

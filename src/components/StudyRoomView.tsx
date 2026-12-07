@@ -37,6 +37,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { RoomChatMessage, useStore } from '@/context/StoreContext';
 import { PLAYLISTS, ROOM_COVERS } from '@/data/presets';
 import { getOnlineMembers, PRESENCE_HEARTBEAT_MS, useNow } from '@/lib/presence';
+import { db } from '@/lib/firebase';
+import { newMeshSession, RemoteMedia, RoomMesh } from '@/lib/rtcMesh';
+import { StreamAudio, StreamVideo } from '@/components/StreamMedia';
 import { compressAvatarFile } from '@/lib/avatar';
 import {
   computeContinuousTimerState,
@@ -190,13 +193,12 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [floatingEmoji, setFloatingEmoji] = useState<{ id: number; emoji: string } | null>(null);
   const [, setRoomStaySeconds] = useState(0);
   const [, setStreakNotice] = useState<string | null>(null);
-  const [, setMediaNotice] = useState<string | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [pollCreatorOpen, setPollCreatorOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const camVideoRef = useRef<HTMLVideoElement | null>(null);
-  const gridCamVideoRef = useRef<HTMLVideoElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const bgFileInputRef = useRef<HTMLInputElement | null>(null);
   const timerEndAtMsRef = useRef<number | null>(null);
@@ -357,24 +359,27 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     };
   }, [running, enteredLobby, secondsLeft, phase]);
 
-  // Cleanup audio, camera, mic, screen share & room presence on unmount
+  // Stop audio, camera, mic and screen share when leaving the room.
+  // Read the latest streams from refs: with the streams as effect deps, React
+  // ran this cleanup on every toggle and killed the *other* live devices
+  // (turning the camera on used to silently stop the microphone).
+  const liveStreamsRef = useRef({ screenStream, camStream, micStream });
+  liveStreamsRef.current = { screenStream, camStream, micStream };
   useEffect(() => {
     return () => {
       soundscape.stopAll();
-      screenStream?.getTracks().forEach((t) => t.stop());
-      camStream?.getTracks().forEach((t) => t.stop());
-      micStream?.getTracks().forEach((t) => t.stop());
+      const live = liveStreamsRef.current;
+      live.screenStream?.getTracks().forEach((t) => t.stop());
+      live.camStream?.getTracks().forEach((t) => t.stop());
+      live.micStream?.getTracks().forEach((t) => t.stop());
     };
-  }, [screenStream, camStream, micStream]);
+  }, []);
 
   useEffect(() => {
     if (camVideoRef.current && camStream && !camOff && enteredLobby) {
       camVideoRef.current.srcObject = camStream;
     }
-    if (gridCamVideoRef.current && camStream && !camOff && enteredLobby && cameraGridOpen) {
-      gridCamVideoRef.current.srcObject = camStream;
-    }
-  }, [camStream, camOff, enteredLobby, cameraGridOpen]);
+  }, [camStream, camOff, enteredLobby]);
 
   // Straight 10-minute room stay (Web Worker + Date.now() delta so background tabs count!)
   useEffect(() => {
@@ -526,11 +531,22 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   leaveRef.current = leaveRoomPresence;
   const joinRef = useRef(joinRoom);
   joinRef.current = joinRoom;
+  // One media session per room visit; WebRTC peers key their connection on it.
+  const [meshSession] = useState(newMeshSession);
+  const mediaStateRef = useRef({ session: meshSession, cam: false, mic: false, screen: false });
+  mediaStateRef.current = {
+    session: meshSession,
+    cam: !camOff && !!camStream,
+    mic: !muted && !!micStream,
+    screen: !!screenStream,
+  };
+  const beatNowRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!enteredLobby) return;
     const beat = () => {
-      heartbeatRef.current(room.id).catch(() => {});
+      heartbeatRef.current(room.id, mediaStateRef.current).catch(() => {});
     };
+    beatNowRef.current = beat;
     // Rules only accept a heartbeat from a member, so join first.
     const joinThenBeat = () => {
       joinRef.current(room.id).catch(() => {}).finally(beat);
@@ -564,6 +580,81 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
 
   const nowMs = useNow();
   const onlineOthers = getOnlineMembers(room, nowMs).filter((m) => m.uid !== state.uid);
+
+  // Publish camera/mic/screen state right away (not on the next 30s beat).
+  const camLive = !camOff && !!camStream;
+  const micLive = !muted && !!micStream;
+  const screenLive = !!screenStream;
+  useEffect(() => {
+    if (enteredLobby) beatNowRef.current();
+  }, [enteredLobby, camLive, micLive, screenLive]);
+
+  // WebRTC mesh: actually sends camera, mic and screen share to the others.
+  const meshRef = useRef<RoomMesh | null>(null);
+  const [remoteMedia, setRemoteMedia] = useState<Record<string, RemoteMedia>>({});
+  useEffect(() => {
+    if (!enteredLobby || !state.uid) return;
+    const mesh = new RoomMesh(db, room.id, state.uid, meshSession, (uid, media) => {
+      setRemoteMedia((prev) => {
+        const next = { ...prev };
+        if (media) next[uid] = media;
+        else delete next[uid];
+        return next;
+      });
+    });
+    meshRef.current = mesh;
+    const live = liveStreamsRef.current;
+    mesh.setLocalTrack('mic', live.micStream?.getAudioTracks()[0] ?? null);
+    mesh.setLocalTrack('cam', live.camStream?.getVideoTracks()[0] ?? null);
+    mesh.setLocalTrack('screen', live.screenStream?.getVideoTracks()[0] ?? null);
+    return () => {
+      mesh.dispose();
+      meshRef.current = null;
+      setRemoteMedia({});
+    };
+  }, [enteredLobby, room.id, state.uid, meshSession]);
+  useEffect(() => {
+    meshRef.current?.setLocalTrack('mic', micLive ? micStream?.getAudioTracks()[0] ?? null : null);
+  }, [micLive, micStream]);
+  useEffect(() => {
+    meshRef.current?.setLocalTrack('cam', camLive ? camStream?.getVideoTracks()[0] ?? null : null);
+  }, [camLive, camStream]);
+  useEffect(() => {
+    meshRef.current?.setLocalTrack('screen', screenStream?.getVideoTracks()[0] ?? null);
+  }, [screenStream]);
+  const peerKey = onlineOthers
+    .filter((m) => m.session)
+    .map((m) => `${m.uid}:${m.session}`)
+    .sort()
+    .join('|');
+  useEffect(() => {
+    if (!meshRef.current) return;
+    const peers = peerKey
+      ? peerKey.split('|').map((k) => {
+          const [uid, session] = k.split(':');
+          return { uid, session };
+        })
+      : [];
+    meshRef.current.syncPeers(peers);
+  }, [peerKey, enteredLobby]);
+
+  const remoteCams = onlineOthers.filter((m) => m.cam && remoteMedia[m.uid]?.cam);
+  const remoteScreens = onlineOthers.filter((m) => m.screen && remoteMedia[m.uid]?.screen);
+  // Pop the camera window open when someone else starts their camera or screen.
+  const remoteVideoCount = remoteCams.length + remoteScreens.length;
+  const prevRemoteVideoCount = useRef(0);
+  useEffect(() => {
+    if (remoteVideoCount > prevRemoteVideoCount.current) setCameraGridOpen(true);
+    prevRemoteVideoCount.current = remoteVideoCount;
+  }, [remoteVideoCount]);
+  const micBlocked = room.micPermission === 'hosts' && !isHost;
+  useEffect(() => {
+    if (micBlocked && micStream) {
+      micStream.getTracks().forEach((t) => t.stop());
+      setMicStream(null);
+      setMuted(true);
+    }
+  }, [micBlocked, micStream]);
 
   useEffect(() => {
     if (screenVideoRef.current && screenStream) {
@@ -782,6 +873,11 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   };
 
   const handleToggleMic = async () => {
+    if (muted && room.micPermission === 'hosts' && !isHost) {
+      setMediaNotice('Only the host can use their mic in this room.');
+      setTimeout(() => setMediaNotice(null), 3500);
+      return;
+    }
     if (!muted) {
       micStream?.getTracks().forEach((t) => t.stop());
       setMicStream(null);
@@ -1009,6 +1105,17 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         </div>
       )}
 
+      {enteredLobby &&
+        onlineOthers.map((m) =>
+          m.mic && remoteMedia[m.uid]?.mic ? (
+            <StreamAudio key={`audio-${m.uid}`} stream={remoteMedia[m.uid].mic!} />
+          ) : null
+        )}
+      {mediaNotice && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-black/85 text-sm font-medium text-white shadow-xl">
+          {mediaNotice}
+        </div>
+      )}
       {floatingEmoji && (
         <div
           key={floatingEmoji.id}
@@ -1180,7 +1287,13 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                           <div
                             className="w-[64px] h-[64px] rounded-full flex items-center justify-center text-xl font-extrabold text-white overflow-hidden ring-2 ring-emerald-400/50 group-hover:ring-violet-400 transition"
                             style={{ backgroundColor: avatarColor }}>
-                            {profile?.photoUrl ? (
+                            {member.cam && remoteMedia[uid]?.cam ? (
+                              <StreamVideo
+                                stream={remoteMedia[uid].cam!}
+                                mirror
+                                className="w-full h-full object-cover"
+                              />
+                            ) : profile?.photoUrl ? (
                               <img
                                 src={profile.photoUrl}
                                 alt={name}
@@ -1190,6 +1303,16 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                               initials
                             )}
                           </div>
+                          <span
+                            className={`absolute bottom-3 -left-0.5 w-4 h-4 rounded-full flex items-center justify-center ${
+                              member.mic ? 'bg-emerald-500' : 'bg-rose-500'
+                            }`}>
+                            {member.mic ? (
+                              <Mic className="w-2.5 h-2.5 text-white" />
+                            ) : (
+                              <MicOff className="w-2.5 h-2.5 text-white" />
+                            )}
+                          </span>
                           {isParticipantHost && (
                             <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0B061D] flex items-center justify-center">
                               <Crown className="w-2.5 h-2.5 text-amber-400" />
@@ -1239,45 +1362,69 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                     <X className="w-4 h-4" />
                   </button>
 
-                  {camOff || !camStream ? (
+                  {!camLive && !screenLive && remoteCams.length === 0 && remoteScreens.length === 0 ? (
                     <div className="flex items-center justify-center gap-3 py-10 px-4 text-gray-300">
                       <EyeOff className="w-6 h-6 text-gray-400 shrink-0" />
                       <p className="text-sm font-medium">No one has turned on their camera yet</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
-                      <div className="relative aspect-video rounded-lg overflow-hidden bg-black border border-violet-400/50">
-                        <video
-                          ref={gridCamVideoRef}
-                          autoPlay
-                          muted
-                          playsInline
-                          className="w-full h-full object-cover scale-x-[-1]"
-                        />
-                        <div className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[11px] font-bold text-white">
-                          {muted ? (
-                            <MicOff className="w-3 h-3 text-rose-400" />
-                          ) : (
-                            <Mic className="w-3 h-3 text-emerald-400" />
-                          )}
-                          <span>{state.displayName} (You)</span>
-                        </div>
-                      </div>
-
-                      {onlineOthers
-                        .map((m) => ({ uid: m.uid, initials: m.initials }))
-                        .map(({ uid, initials }) => (
-                          <div
-                            key={uid}
-                            className="relative aspect-video rounded-lg overflow-hidden bg-[#12162D] border border-white/10 flex flex-col items-center justify-center gap-1.5">
-                            <div className="w-11 h-11 rounded-full bg-[#6534FF] text-white flex items-center justify-center text-sm font-extrabold">
-                              {initials}
-                            </div>
-                            <span className="text-[11px] font-medium text-gray-400">
-                              Camera off
-                            </span>
+                      {remoteScreens.map((m) => (
+                        <div
+                          key={`screen-${m.uid}`}
+                          className="relative sm:col-span-2 aspect-video rounded-lg overflow-hidden bg-black border border-white/15">
+                          <StreamVideo
+                            stream={remoteMedia[m.uid].screen!}
+                            className="w-full h-full object-contain"
+                          />
+                          <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[11px] font-bold text-white">
+                            {m.name}&apos;s screen
                           </div>
-                        ))}
+                        </div>
+                      ))}
+                      {camLive && camStream && (
+                        <div className="relative aspect-video rounded-lg overflow-hidden bg-black border border-violet-400/50">
+                          <StreamVideo stream={camStream} mirror className="w-full h-full object-cover" />
+                          <div className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[11px] font-bold text-white">
+                            {muted ? (
+                              <MicOff className="w-3 h-3 text-rose-400" />
+                            ) : (
+                              <Mic className="w-3 h-3 text-emerald-400" />
+                            )}
+                            <span>{state.displayName} (You)</span>
+                          </div>
+                        </div>
+                      )}
+                      {onlineOthers.map((m) => (
+                        <div
+                          key={`cam-${m.uid}`}
+                          className="relative aspect-video rounded-lg overflow-hidden bg-[#12162D] border border-white/10 flex flex-col items-center justify-center gap-1.5">
+                          {m.cam && remoteMedia[m.uid]?.cam ? (
+                            <StreamVideo
+                              stream={remoteMedia[m.uid].cam!}
+                              mirror
+                              className="absolute inset-0 w-full h-full object-cover"
+                            />
+                          ) : (
+                            <>
+                              <div className="w-11 h-11 rounded-full bg-[#6534FF] text-white flex items-center justify-center text-sm font-extrabold">
+                                {m.initials}
+                              </div>
+                              <span className="text-[11px] font-medium text-gray-400">
+                                {m.cam ? 'Connecting…' : 'Camera off'}
+                              </span>
+                            </>
+                          )}
+                          <div className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[11px] font-bold text-white">
+                            {m.mic ? (
+                              <Mic className="w-3 h-3 text-emerald-400" />
+                            ) : (
+                              <MicOff className="w-3 h-3 text-rose-400" />
+                            )}
+                            <span>{m.name}</span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -1876,7 +2023,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
               <button
                 type="button"
                 onClick={handleToggleMic}
-                title={muted ? 'Unmute mic' : 'Mute mic'}
+                title={micBlocked ? 'Only the host can use their mic' : muted ? 'Unmute mic' : 'Mute mic'}
                 className={`cursor-pointer ${muted ? 'text-rose-400' : 'text-emerald-400'}`}>
                 {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>

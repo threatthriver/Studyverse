@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
+import { doc, getDoc } from 'firebase/firestore';
 import { useStore } from '@/context/StoreContext';
+import { db } from '@/lib/firebase';
 import { compressAvatarFile } from '@/lib/avatar';
 import { PublicRoomsPage } from '@/pages/PublicRoomsPage';
 import { NavTab, PublicRoom } from '@/types/study';
@@ -98,6 +100,7 @@ export function AppShell() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const handledDeepLinkRef = useRef(false);
+  const inviteFetchRef = useRef<string | null>(null);
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false);
@@ -129,11 +132,26 @@ export function AppShell() {
   }, [activeRoom]);
 
   useEffect(() => {
-    if (handledDeepLinkRef.current || state.rooms.length === 0) return;
+    if (handledDeepLinkRef.current) return;
     const roomId = new URLSearchParams(window.location.search).get('room');
     if (roomId) {
       const match = state.rooms.find((r) => r.id === roomId);
-      if (!match) return;
+      if (!match) {
+        // Invite link to a room this user can't list yet (a private room
+        // they haven't joined). Rules allow reading it by id, so fetch it.
+        if (inviteFetchRef.current === roomId) return;
+        inviteFetchRef.current = roomId;
+        getDoc(doc(db, 'rooms', roomId))
+          .then((snap) => {
+            if (!snap.exists() || handledDeepLinkRef.current) return;
+            const room = { ...(snap.data() as PublicRoom), id: snap.id };
+            handledDeepLinkRef.current = true;
+            setActiveRoom(room);
+            syncRoomUrl(room.id, 'replace');
+          })
+          .catch(() => {});
+        return;
+      }
       handledDeepLinkRef.current = true;
       joinRoom(match.id).catch(() => {});
       setActiveRoom(match);
@@ -141,6 +159,7 @@ export function AppShell() {
       return;
     }
 
+    if (state.rooms.length === 0) return;
     try {
       const savedRoomId = localStorage.getItem(ACTIVE_ROOM_KEY);
       if (savedRoomId) {
