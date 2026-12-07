@@ -65,6 +65,13 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export interface RoomPresenceEntry {
+  initials: string;
+  name: string;
+  /** Firestore Timestamp; null while a local write is still pending. */
+  lastSeen: { toMillis: () => number } | null;
+}
+
 export interface PublicRoom {
   id: string;
   title: string;
@@ -84,6 +91,8 @@ export interface PublicRoom {
   hostName: string;
   participantUids: string[];
   participants: string[];
+  /** Live heartbeat per member; see src/lib/presence.ts. */
+  presence?: Record<string, RoomPresenceEntry>;
   highlighted?: boolean;
   customBgUrl?: string;
   youtubeVideoId?: string;

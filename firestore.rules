@@ -411,7 +411,7 @@ service cloud.firestore {
           'access', 'micPermission', 'chatPermission', 'hostUid', 'hostName',
           'participantUids', 'participants', 'customBgUrl', 'youtubeVideoId',
           'youtubeTitle', 'timerRunning', 'timerPhase', 'timerRemainingSec',
-          'timerUpdatedAt', 'createdAt'
+          'timerUpdatedAt', 'createdAt', 'presence'
         ]) &&
         hasRequiredFields(data, [
           'title', 'description', 'music', 'playlistName', 'cycle',
@@ -436,6 +436,7 @@ service cloud.firestore {
         isValidString(data.hostName, 1, 60) &&
         data.participantUids is list && data.participantUids.size() <= 50 &&
         data.participants is list && data.participants.size() <= 50 &&
+        (!('presence' in data) || (data.presence is map && data.presence.size() <= 50)) &&
         isValidOptionalString(data, 'customBgUrl', 0, 200000) &&
         isValidOptionalString(data, 'youtubeVideoId', 0, 32) &&
         isValidOptionalString(data, 'youtubeTitle', 0, 140) &&
@@ -462,6 +463,22 @@ service cloud.firestore {
         newUids.size() == oldUids.size() - 1;
       let isSameMembership = (uid in oldUids) && newUids == oldUids;
       return isJoining || isLeaving || isSameMembership;
+    }
+
+    // Presence heartbeat: a user may only add, refresh or remove their own
+    // entry, and lastSeen must be the server time of this write.
+    function isValidSelfPresenceChange() {
+      let uid = request.auth.uid;
+      let oldP = resource.data.get('presence', {});
+      let newP = request.resource.data.get('presence', {});
+      let entry = newP.get(uid, null);
+      return newP.diff(oldP).affectedKeys().hasOnly([uid]) &&
+        (entry == null ||
+          (entry is map &&
+            entry.keys().hasOnly(['initials', 'name', 'lastSeen']) &&
+            entry.initials is string && entry.initials.size() <= 4 &&
+            entry.name is string && entry.name.size() <= 60 &&
+            entry.lastSeen == request.time));
     }
 
     function isValidRoomMessage(data) {
@@ -613,10 +630,16 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'timerRunning', 'timerPhase', 'timerRemainingSec', 'timerUpdatedAt'
             ])) ||
+          // Members can refresh or clear their own presence heartbeat (any access level)
+          (request.auth.uid in resource.data.participantUids &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['presence']) &&
+            isValidSelfPresenceChange()) ||
           // Non-host users can only join/leave non-locked rooms by modifying participantUids/participants
+          // (leaving may also clear their own presence entry in the same write)
           (resource.data.access != 'locked' &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids', 'participants']) &&
-            isValidParticipantSelfMembershipChange())
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids', 'participants', 'presence']) &&
+            isValidParticipantSelfMembershipChange() &&
+            isValidSelfPresenceChange())
         );
 
       allow delete: if isAuthenticated() && resource.data.hostUid == request.auth.uid;

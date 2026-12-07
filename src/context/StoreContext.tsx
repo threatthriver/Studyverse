@@ -4,12 +4,14 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -166,6 +168,7 @@ interface StoreContextValue {
   deleteRoom: (roomId: string) => Promise<void>;
   joinRoom: (roomId: string) => Promise<void>;
   leaveRoomPresence: (roomId: string) => Promise<void>;
+  heartbeatRoomPresence: (roomId: string) => Promise<void>;
   toggleFavoriteRoom: (roomId: string) => Promise<void>;
   subscribeRoomMessages: (
     roomId: string,
@@ -902,9 +905,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await updateDoc(doc(db, 'rooms', roomId), {
         participantUids: arrayRemove(uid),
         participants: arrayRemove(state.initials),
+        [`presence.${uid}`]: deleteField(),
       }).catch(() => {});
     },
     [state.uid, state.initials]
+  );
+
+  // Liveness heartbeat. Online status is derived from how recent lastSeen is
+  // (src/lib/presence.ts), so a missed leave write can no longer leave a ghost.
+  const heartbeatRoomPresence = useCallback(
+    async (roomId: string) => {
+      const uid = state.uid;
+      if (!uid) return;
+      await updateDoc(doc(db, 'rooms', roomId), {
+        [`presence.${uid}`]: {
+          initials: (state.initials || '?').slice(0, 4),
+          name: (state.displayName || 'Scholar').slice(0, 60),
+          lastSeen: serverTimestamp(),
+        },
+      }).catch(() => {});
+    },
+    [state.uid, state.initials, state.displayName]
   );
 
   const toggleFavoriteRoom = useCallback(
@@ -1222,6 +1243,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     deleteRoom,
     joinRoom,
     leaveRoomPresence,
+    heartbeatRoomPresence,
     toggleFavoriteRoom,
     subscribeRoomMessages,
     sendRoomMessage,

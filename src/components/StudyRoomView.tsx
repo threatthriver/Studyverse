@@ -36,6 +36,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { RoomChatMessage, useStore } from '@/context/StoreContext';
 import { PLAYLISTS, ROOM_COVERS } from '@/data/presets';
+import { getOnlineMembers, PRESENCE_HEARTBEAT_MS, useNow } from '@/lib/presence';
 import { compressAvatarFile } from '@/lib/avatar';
 import {
   computeContinuousTimerState,
@@ -125,6 +126,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     updateRoom,
     joinRoom,
     leaveRoomPresence,
+    heartbeatRoomPresence,
     subscribeRoomMessages,
     sendRoomMessage,
   } = useStore();
@@ -514,6 +516,54 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
       leaveRoomPresence(room.id).catch(() => {});
     };
   }, [room.id, leaveRoomPresence]);
+
+  // Presence heartbeat: keeps this user "online" only while the room is open.
+  // If the tab closes or the device sleeps, the beats stop and other clients
+  // drop this user after PRESENCE_STALE_AFTER_MS, even if no leave write ran.
+  const heartbeatRef = useRef(heartbeatRoomPresence);
+  heartbeatRef.current = heartbeatRoomPresence;
+  const leaveRef = useRef(leaveRoomPresence);
+  leaveRef.current = leaveRoomPresence;
+  const joinRef = useRef(joinRoom);
+  joinRef.current = joinRoom;
+  useEffect(() => {
+    if (!enteredLobby) return;
+    const beat = () => {
+      heartbeatRef.current(room.id).catch(() => {});
+    };
+    // Rules only accept a heartbeat from a member, so join first.
+    const joinThenBeat = () => {
+      joinRef.current(room.id).catch(() => {}).finally(beat);
+    };
+    joinThenBeat();
+    const id = window.setInterval(beat, PRESENCE_HEARTBEAT_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    const onOnline = () => beat();
+    // Best effort: lets others see the leave instantly when it gets through.
+    const onPageHide = () => {
+      leaveRef.current(room.id).catch(() => {});
+    };
+    // Page restored from the back/forward cache after pagehide left the room.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) joinThenBeat();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [enteredLobby, room.id]);
+
+  const nowMs = useNow();
+  const onlineOthers = getOnlineMembers(room, nowMs).filter((m) => m.uid !== state.uid);
 
   useEffect(() => {
     if (screenVideoRef.current && screenStream) {
@@ -1108,17 +1158,18 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 </div>
 
                 {/* Other live participants in the room */}
-                {room.participantUids.some((uid) => uid !== state.uid) && (
+                {onlineOthers.length > 0 && (
                   <div className="w-full flex flex-col items-center gap-2.5 pt-1 pb-2.5 px-1.5 border-b border-white/10 max-h-[260px] overflow-y-auto overflow-x-visible">
-                    {room.participantUids.map((uid, idx) => {
-                      if (uid === state.uid) return null;
+                    {onlineOthers.map((member) => {
+                      const uid = member.uid;
                       const isParticipantHost = uid === room.hostUid;
                       const profile = state.directoryProfiles.find((pr) => pr.uid === uid);
                       const name =
                         profile?.displayName ||
-                        room.participants[idx] ||
-                        (isParticipantHost ? room.hostName : `Scholar ${idx + 1}`);
-                      const initials = profile?.initials || name.slice(0, 2).toUpperCase();
+                        member.name ||
+                        (isParticipantHost ? room.hostName : 'Scholar');
+                      const initials =
+                        profile?.initials || member.initials || name.slice(0, 2).toUpperCase();
                       const avatarColor = profile?.avatarColor || '#6534FF';
                       return (
                         <button
@@ -1213,11 +1264,11 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                         </div>
                       </div>
 
-                      {room.participants
-                        .filter((initials) => initials !== state.initials)
-                        .map((initials, idx) => (
+                      {onlineOthers
+                        .map((m) => ({ uid: m.uid, initials: m.initials }))
+                        .map(({ uid, initials }) => (
                           <div
-                            key={`${initials}-${idx}`}
+                            key={uid}
                             className="relative aspect-video rounded-lg overflow-hidden bg-[#12162D] border border-white/10 flex flex-col items-center justify-center gap-1.5">
                             <div className="w-11 h-11 rounded-full bg-[#6534FF] text-white flex items-center justify-center text-sm font-extrabold">
                               {initials}

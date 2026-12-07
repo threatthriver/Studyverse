@@ -1,6 +1,7 @@
 import { AlarmClock, Flame, Globe, Heart, Lock, Music2, Trash2, User } from 'lucide-react';
 
 import { ROOM_COVERS } from '@/data/presets';
+import { getOnlineMembers, useNow } from '@/lib/presence';
 import { PublicRoom } from '@/types/study';
 
 interface RoomCardProps {
@@ -21,6 +22,7 @@ export function RoomCard({
   onDelete,
 }: RoomCardProps) {
   const avatarColors = ['#F59E0B', '#3B82F6', '#EC4899'];
+  const online = getOnlineMembers(room, useNow());
 
   return (
     <div
@@ -54,16 +56,19 @@ export function RoomCard({
             )}
           </div>
           <div className="flex items-center -space-x-2">
-            {((room.participantUids?.length ?? 0) > 0 ? room.participants || [] : [])
-              .slice(0, 3)
-              .map((initials, idx) => (
+            {online.slice(0, 3).map(({ uid, initials }, idx) => (
                 <div
-                  key={`${room.id}-av-${idx}`}
+                  key={uid}
                   className="w-9 h-9 rounded-full border-2 border-white/90 flex items-center justify-center text-[10px] font-extrabold text-white"
                   style={{ backgroundColor: avatarColors[idx % avatarColors.length] }}>
                   {initials}
                 </div>
-              ))}
+            ))}
+            {online.length > 3 && (
+              <div className="w-9 h-9 rounded-full border-2 border-white/90 bg-black/70 flex items-center justify-center text-[11px] font-bold text-white">
+                +{online.length - 3}
+              </div>
+            )}
           </div>
         </div>
 

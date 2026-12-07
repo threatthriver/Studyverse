@@ -5,6 +5,7 @@ import { RightSidebar } from '@/components/RightSidebar';
 import { RoomCard } from '@/components/RoomCard';
 import { useStore } from '@/context/StoreContext';
 import { TAG_META } from '@/data/presets';
+import { getOnlineMembers, useNow } from '@/lib/presence';
 import { PublicRoom, SubjectTag } from '@/types/study';
 
 interface PublicRoomsPageProps {
@@ -18,6 +19,7 @@ export function PublicRoomsPage({ onOpenRoom, onOpenCreate }: PublicRoomsPagePro
   const search = '';
   const tagFilter: SubjectTag | 'all' = 'all';
   const sortBy: 'active' | 'newest' = 'active';
+  const nowMs = useNow(60_000);
   const publicRooms = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = state.rooms.filter((r) => {
@@ -32,12 +34,12 @@ export function PublicRoomsPage({ onOpenRoom, onOpenCreate }: PublicRoomsPagePro
     if (sortBy === 'active') {
       return [...list].sort(
         (a, b) =>
-          (b.participantUids?.length || 0) - (a.participantUids?.length || 0) ||
+          getOnlineMembers(b, nowMs).length - getOnlineMembers(a, nowMs).length ||
           (b.createdAt || '').localeCompare(a.createdAt || '')
       );
     }
     return list;
-  }, [state.rooms, search, tagFilter, sortBy]);
+  }, [state.rooms, search, tagFilter, sortBy, nowMs]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
