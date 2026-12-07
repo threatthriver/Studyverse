@@ -34,8 +34,8 @@ const STALE_SIGNAL_MS = 120_000;
 /** Re-offer if the other side has not answered within this time. */
 const ANSWER_TIMEOUT_MS = 15_000;
 /** Switch to WebSocket media relay if P2P ICE has not connected by this time. */
-const RELAY_FALLBACK_MS = 6_000;
-const RELAY_INTERVAL_MS = 100; // ~10 fps
+const RELAY_FALLBACK_MS = 5_000;
+const RELAY_INTERVAL_MS = 80; // ~12 fps
 
 export interface RemoteMedia {
   mic: MediaStream | null;
@@ -309,14 +309,20 @@ export class RoomMesh {
       this.onRemoteChange(fromUid, peer.media);
     }
     const target = rec;
-    target.img.onload = () => {
-      if (target.canvas.width !== target.img.width && target.img.width > 0) {
-        target.canvas.width = target.img.width;
-        target.canvas.height = target.img.height;
+    const img = new Image();
+    img.onload = () => {
+      if (this.peers.get(fromUid) !== peer || peer.p2pConnected) return;
+      if (
+        img.width > 0 &&
+        img.height > 0 &&
+        (target.canvas.width !== img.width || target.canvas.height !== img.height)
+      ) {
+        target.canvas.width = img.width;
+        target.canvas.height = img.height;
       }
-      target.ctx?.drawImage(target.img, 0, 0, target.canvas.width, target.canvas.height);
+      target.ctx?.drawImage(img, 0, 0, target.canvas.width, target.canvas.height);
     };
-    target.img.src = dataUrl;
+    img.src = dataUrl;
   }
 
   private cleanupRelaySender(slot: 'cam' | 'screen') {
@@ -344,6 +350,8 @@ export class RoomMesh {
     if (this.relaySendTimer) return;
     this.relaySendTimer = window.setInterval(() => {
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      // Avoid queueing stale frames if the upload link is congested.
+      if (this.ws.bufferedAmount > 128_000) return;
       const relayPeers = [...this.peers.entries()].filter(([, p]) => p.usingRelay && !p.p2pConnected);
       if (relayPeers.length === 0) return;
 
@@ -435,10 +443,12 @@ export class RoomMesh {
     };
     const scheduleRetry = (delayMs: number) => {
       enableRelayFallback();
-      if (!peer.initiator || this.disposed) return;
+      // Once the WebSocket relay is active for this peer, keep it stable instead
+      // of tearing down the peer and recreating it in a loop.
+      if (peer.usingRelay || !peer.initiator || this.disposed) return;
       window.clearTimeout(peer.retryTimer);
       peer.retryTimer = window.setTimeout(() => {
-        if (this.peers.get(uid) !== peer || this.disposed) return;
+        if (this.peers.get(uid) !== peer || peer.usingRelay || this.disposed) return;
         this.closePeer(uid);
         this.startAsInitiator({ uid, session: remoteSession }).catch(() => {});
       }, delayMs);
