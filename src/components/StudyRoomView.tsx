@@ -9,28 +9,20 @@ import {
   Eye,
   EyeOff,
   LayoutGrid,
-  Heart,
   Image as ImageIcon,
-  Maximize2,
   Mic,
   MicOff,
-  Minimize2,
   MonitorUp,
   MoreHorizontal,
   Music2,
-  NotebookPen,
   Pause,
   Play,
   Plus,
-  RotateCcw,
-  Send,
   Settings,
   Smile,
-  Sparkles,
   Square,
   Star,
   Trash2,
-  Trophy,
   Upload,
   User,
   UserPlus,
@@ -43,7 +35,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { RoomChatMessage, useStore } from '@/context/StoreContext';
-import { PLAYLISTS, ROOM_COVERS, TAG_META } from '@/data/presets';
+import { PLAYLISTS, ROOM_COVERS } from '@/data/presets';
 import { compressAvatarFile } from '@/lib/avatar';
 import {
   computeContinuousTimerState,
@@ -79,15 +71,6 @@ const PLAYLIST_CATEGORY_EMOJI: Record<string, string> = {
 };
 const WIDGET_OFFSETS_KEY = 'studyverse_room_widget_offsets_v1';
 
-const FOCUS_STATUSES = [
-  { id: 'focus', label: 'Deep Focus', emoji: '🎯', badgeClass: 'bg-violet-500/20 text-violet-200 border-violet-400/35' },
-  { id: 'grinding', label: 'Grinding', emoji: '💻', badgeClass: 'bg-blue-500/20 text-blue-200 border-blue-400/35' },
-  { id: 'reading', label: 'Reading', emoji: '📖', badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35' },
-  { id: 'break', label: 'On Break', emoji: '☕', badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/35' },
-  { id: 'chat', label: 'Open to Chat', emoji: '💬', badgeClass: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/35' },
-] as const;
-
-type FocusStatusId = (typeof FOCUS_STATUSES)[number]['id'];
 
 interface RoomPollPayload {
   id: string;
@@ -132,8 +115,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const {
     state,
     todayKey,
-    todayMinutes,
-    activeStreakDays,
     addTodo,
     toggleTodo,
     deleteTodo,
@@ -141,18 +122,15 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     addSubtask,
     toggleSubtask,
     logStudySession,
-    toggleFavoriteRoom,
     updateRoom,
     joinRoom,
     leaveRoomPresence,
     subscribeRoomMessages,
     sendRoomMessage,
-    setDailyNote,
   } = useStore();
 
   const room = state.rooms.find((r) => r.id === initialRoom.id) ?? initialRoom;
   const isHost = room.hostUid === state.uid;
-  const isFavorite = state.favoriteRoomIds.includes(room.id);
 
   // Lobby & Confirmation Modals
   const [enteredLobby, setEnteredLobby] = useState(false);
@@ -190,7 +168,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [soundPreset, setSoundPreset] = useState<SoundPreset>('rain');
   const [soundVolume, setSoundVolume] = useState(0.5);
   const [soundMixerOpen, setSoundMixerOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sessionTag] = useState<SubjectTag>(room.tag);
   const [rainLayerVol, setRainLayerVol] = useState(0);
   const [brownLayerVol, setBrownLayerVol] = useState(0);
@@ -199,7 +176,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [camStream, setCamStream] = useState<MediaStream | null>(null);
   const [cameraGridOpen, setCameraGridOpen] = useState(false);
   const [micStream, setMicStream] = useState<MediaStream | null>(null);
-  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [customBgInput, setCustomBgInput] = useState(room.customBgUrl || '');
   const [localBgUrl, setLocalBgUrl] = useState<string | null>(null);
   const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
@@ -207,49 +183,15 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [localYoutubeId, setLocalYoutubeId] = useState<string | null>(null);
   const [localPlaylistName, setLocalPlaylistName] = useState<string | null>(null);
   const [youtubeAsBg, setYoutubeAsBg] = useState(false);
-  const [roomStaySeconds, setRoomStaySeconds] = useState(0);
-  const [streakNotice, setStreakNotice] = useState<string | null>(null);
-  const [zenMode, setZenMode] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [floatingEmoji, setFloatingEmoji] = useState<{ id: number; emoji: string } | null>(null);
-  const [scratchpadOpen, setScratchpadOpen] = useState(false);
-  const [scratchpadText, setScratchpadText] = useState(() => {
-    try {
-      return localStorage.getItem(`studyverse_room_scratchpad_${initialRoom.id}`) || '';
-    } catch {
-      return '';
-    }
-  });
-  const [scratchpadCopied, setScratchpadCopied] = useState(false);
-  const [scratchpadSaved, setScratchpadSaved] = useState(false);
+  const [, setRoomStaySeconds] = useState(0);
+  const [, setStreakNotice] = useState<string | null>(null);
+  const [, setMediaNotice] = useState<string | null>(null);
   const [pollCreatorOpen, setPollCreatorOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
-  const [focusStatus, setFocusStatus] = useState<FocusStatusId>('focus');
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiInput, setAiInput] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiApiKey, setAiApiKey] = useState(() => {
-    try {
-      return localStorage.getItem('studyverse_gemini_key') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [aiKeyOpen, setAiKeyOpen] = useState(false);
-  const [aiMessages, setAiMessages] = useState<
-    { id: string; role: 'user' | 'assistant'; text: string; suggestedTasks?: string[] }[]
-  >([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: `Hey! I'm your StudyVerse AI coach for "${initialRoom.title}". Ask me anything, or use a quick action below to break down tasks, quiz yourself, or plan your next block.`,
-    },
-  ]);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const camVideoRef = useRef<HTMLVideoElement | null>(null);
   const gridCamVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -566,22 +508,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     };
   };
 
-  const hasMovedWidgets =
-    widgetOffsets.timer.x !== 0 ||
-    widgetOffsets.timer.y !== 0 ||
-    widgetOffsets.tasks.x !== 0 ||
-    widgetOffsets.tasks.y !== 0 ||
-    widgetOffsets.chat.x !== 0 ||
-    widgetOffsets.chat.y !== 0;
-
-  const resetWidgetLayout = () => {
-    setWidgetOffsets(DEFAULT_WIDGET_OFFSETS);
-    try {
-      localStorage.removeItem(WIDGET_OFFSETS_KEY);
-    } catch {
-      // ignore
-    }
-  };
 
   useEffect(() => {
     return () => {
@@ -754,20 +680,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     postYoutubeCommand('setVolume', [Math.round(nextVol * 100)]);
   };
 
-  const handleToggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        setIsFullscreen(true);
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    } catch {
-      // ignore fullscreen denial
-    }
-  };
-
   const handleSelectPlaylist = (pl: PlaylistOption) => {
     setLocalPlaylistName(pl.title);
     setLocalYoutubeId(pl.youtubeVideoId || null);
@@ -908,41 +820,10 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     setAddingTask(false);
   };
 
-  // Room keyboard shortcuts (Space = Play/Pause, M = Mic, C = Cam, G = Grid, Z = Zen HUD)
-  useEffect(() => {
-    if (!enteredLobby) return;
-    const onShortcut = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        handleToggleRunning();
-      } else if (e.key.toLowerCase() === 'm') {
-        handleToggleMic();
-      } else if (e.key.toLowerCase() === 'c') {
-        handleToggleCam();
-      } else if (e.key.toLowerCase() === 'g') {
-        setCameraGridOpen((v) => !v);
-      } else if (e.key.toLowerCase() === 'z') {
-        setZenMode((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(`studyverse_room_scratchpad_${room.id}`, scratchpadText);
-    } catch {
-      // ignore storage errors
-    }
-  }, [room.id, scratchpadText]);
-
-  const { pollVotesByPollId, visibleMessages, chatCountByUid } = useMemo(() => {
+  const { pollVotesByPollId, visibleMessages } = useMemo(() => {
     const votes: Record<string, Record<string, number>> = {};
     const visible: RoomChatMessage[] = [];
-    const counts: Record<string, number> = {};
 
     for (const m of messages) {
       if (m.text.startsWith('::VOTE::')) {
@@ -957,44 +838,10 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         }
         continue;
       }
-      if (!m.isSystem) {
-        counts[m.authorUid] = (counts[m.authorUid] ?? 0) + 1;
-      }
       visible.push(m);
     }
-    return { pollVotesByPollId: votes, visibleMessages: visible, chatCountByUid: counts };
+    return { pollVotesByPollId: votes, visibleMessages: visible };
   }, [messages]);
-
-  const activeStatusObj =
-    FOCUS_STATUSES.find((s) => s.id === focusStatus) ?? FOCUS_STATUSES[0];
-
-  const handleSelectFocusStatus = async (status: (typeof FOCUS_STATUSES)[number]) => {
-    setFocusStatus(status.id);
-    setStatusMenuOpen(false);
-    await sendRoomMessage(
-      room.id,
-      `${status.emoji} ${state.displayName} is now ${status.label}`,
-      true,
-    ).catch(() => {});
-  };
-
-  const handleCopyScratchpad = () => {
-    if (!scratchpadText.trim()) return;
-    navigator.clipboard?.writeText(scratchpadText).catch(() => {});
-    setScratchpadCopied(true);
-    setTimeout(() => setScratchpadCopied(false), 1800);
-  };
-
-  const handleSaveScratchpadToDailyNote = async () => {
-    const trimmed = scratchpadText.trim();
-    if (!trimmed) return;
-    const existing = state.dailyNotes[todayKey] || '';
-    const addition = `[${room.title}]\n${trimmed}`;
-    const nextNote = existing.trim() ? `${existing.trim()}\n\n${addition}` : addition;
-    await setDailyNote(todayKey, nextNote);
-    setScratchpadSaved(true);
-    setTimeout(() => setScratchpadSaved(false), 2000);
-  };
 
   const handleCreatePoll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1017,115 +864,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const handleVotePoll = async (pollId: string, idx: number) => {
     const serialized = `::VOTE::${JSON.stringify({ pollId, idx })}`;
     await sendRoomMessage(room.id, serialized, false).catch(() => {});
-  };
-
-  const handleSaveAiKey = (nextKey: string) => {
-    setAiApiKey(nextKey);
-    try {
-      if (nextKey.trim()) {
-        localStorage.setItem('studyverse_gemini_key', nextKey.trim());
-      } else {
-        localStorage.removeItem('studyverse_gemini_key');
-      }
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const askStudyAi = async (promptText: string, presetAction?: 'breakdown' | 'quiz' | 'plan') => {
-    const trimmed = promptText.trim();
-    if (!trimmed || aiLoading) return;
-
-    const userMsgId = `u-${Date.now()}`;
-    setAiMessages((prev) => [...prev, { id: userMsgId, role: 'user', text: trimmed }]);
-    setAiInput('');
-    setAiLoading(true);
-
-    const pendingTodos = todayTodos.filter((t) => !t.completed).map((t) => t.title);
-    const contextSummary = [
-      `Room: ${room.title} (${TAG_META[room.tag].label})`,
-      `Timer: ${phase} phase, ${Math.ceil(secondsLeft / 60)}m left`,
-      activeTask ? `Current task: ${activeTask.title}` : null,
-      pendingTodos.length > 0 ? `Pending today: ${pendingTodos.slice(0, 4).join(', ')}` : null,
-      scratchpadText.trim() ? `Scratchpad: ${scratchpadText.trim().slice(0, 300)}` : null,
-    ]
-      .filter(Boolean)
-      .join(' | ');
-
-    try {
-      if (aiApiKey.trim()) {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(aiApiKey.trim())}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    {
-                      text: `You are StudyVerse AI, a concise, practical study coach inside a live study room. Context: ${contextSummary}.\nUser request: ${trimmed}\nKeep your answer crisp (under 120 words) and actionable.`,
-                    },
-                  ],
-                },
-              ],
-            }),
-          },
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            candidates?: { content?: { parts?: { text?: string }[] } }[];
-          };
-          const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-          if (reply) {
-            setAiMessages((prev) => [
-              ...prev,
-              { id: `a-${Date.now()}`, role: 'assistant', text: reply },
-            ]);
-            return;
-          }
-        }
-      }
-
-      // Built-in smart study coach fallback (works offline / without API key)
-      let replyText = '';
-      let suggestedTasks: string[] | undefined;
-
-      if (presetAction === 'breakdown' || trimmed.toLowerCase().includes('break down')) {
-        const target = activeTask?.title || room.title;
-        suggestedTasks = [
-          `Review core concepts for ${target} (10m)`,
-          `Solve 2 practice problems / exercises on ${target}`,
-          `Summarize key mistakes & takeaways in Scratchpad`,
-        ];
-        replyText = `Here is a 3-step micro-plan for "${target}". Click below to add these directly to Today's Tasks:`;
-      } else if (presetAction === 'quiz' || trimmed.toLowerCase().includes('quiz')) {
-        const topic = scratchpadText.trim()
-          ? `your scratchpad notes`
-          : `${TAG_META[room.tag].label} (${room.title})`;
-        replyText = `Active Recall Prompt (${topic}):\n1. Explain the hardest concept you're studying right now in 2 simple sentences (Feynman check).\n2. What is the edge case or failure mode most people miss?\n3. Write your answer in the Scratchpad before checking notes!`;
-      } else if (presetAction === 'plan' || trimmed.toLowerCase().includes('plan')) {
-        replyText = `Session Snapshot: ${todayMinutes}m focused today · ${doneCount}/${todayTodos.length} tasks done · ${activeStreakDays}d streak.\nNext ${room.workMinutes}m block: Focus on "${activeTask?.title || pendingTodos[0] || room.title}" with notifications muted, then take a ${room.breakMinutes}m break away from screens.`;
-      } else {
-        replyText = `Study Coach (${TAG_META[room.tag].label}): For "${trimmed.slice(0, 60)}", try a ${room.workMinutes}-min focused sprint:\n• Define the exact output you want before starting.\n• Write any stuck points in your Room Scratchpad.\n• Tip: Add your Gemini API key via the ⚙️ icon above for full custom Q&A!`;
-      }
-
-      setAiMessages((prev) => [
-        ...prev,
-        { id: `a-${Date.now()}`, role: 'assistant', text: replyText, suggestedTasks },
-      ]);
-    } catch {
-      setAiMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: 'Could not reach the AI endpoint right now. Check your API key or try a quick action below.',
-        },
-      ]);
-    } finally {
-      setAiLoading(false);
-    }
   };
 
   const handleSendReaction = async (emoji: string) => {
@@ -1221,18 +959,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         </div>
       )}
 
-      {/* Room HUD */}
-      {enteredLobby && zenMode && (
-        <div className="fixed top-4 right-4 z-30 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setZenMode(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#120A2A]/90 border border-violet-500/40 text-xs font-bold text-white shadow-xl hover:border-violet-400 cursor-pointer">
-            <Eye className="w-3.5 h-3.5 text-violet-300" />
-            Show HUD (Z)
-          </button>
-        </div>
-      )}
       {floatingEmoji && (
         <div
           key={floatingEmoji.id}
@@ -1240,7 +966,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
           {floatingEmoji.emoji}
         </div>
       )}
-      {enteredLobby && !zenMode && (
+      {enteredLobby && (
         <div className="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-4 lg:p-3.5 overflow-y-auto lg:overflow-hidden">
           {/* Top Center Pill */}
           <div className="relative z-20 flex flex-wrap items-center justify-center gap-2 lg:pt-1 pointer-events-none">
@@ -1280,161 +1006,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
               </button>
             </div>
           </div>
-
-          {statusMenuOpen && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-56 rounded-2xl bg-[#190F36] border border-[#2D1F5B] p-2 shadow-2xl space-y-1 animate-soft-in">
-              <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-[11px] font-bold text-[#9E95C2] uppercase tracking-wider">
-                  Focus Status
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setStatusMenuOpen(false)}
-                  className="text-[#9E95C2] hover:text-white cursor-pointer">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              {FOCUS_STATUSES.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => handleSelectFocusStatus(st)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                    focusStatus === st.id
-                      ? 'bg-[#6534FF] text-white'
-                      : 'text-gray-200 hover:bg-[#24174A]'
-                  }`}>
-                  <span className="inline-flex items-center gap-2">
-                    <span>{st.emoji}</span>
-                    <span>{st.label}</span>
-                  </span>
-                  {focusStatus === st.id && <Check className="w-3.5 h-3.5" />}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {leaderboardOpen && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-sm rounded-2xl bg-[#190F36] border border-[#2D1F5B] p-4 shadow-2xl space-y-3 animate-soft-in">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-amber-400" />
-                  <h3 className="text-sm font-bold text-white">Room Scholars</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLeaderboardOpen(false)}
-                  className="text-[#9E95C2] hover:text-white cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-[#0E0722] p-2">
-                  <p className="text-[10px] text-[#9E95C2] font-semibold">Room Stay</p>
-                  <p className="text-xs font-bold text-white font-mono-tabular">
-                    {Math.floor(roomStaySeconds / 60)}m {roomStaySeconds % 60}s
-                  </p>
-                </div>
-                <div className="rounded-xl bg-[#0E0722] p-2">
-                  <p className="text-[10px] text-[#9E95C2] font-semibold">Today</p>
-                  <p className="text-xs font-bold text-violet-300 font-mono-tabular">
-                    {todayMinutes}m
-                  </p>
-                </div>
-                <div className="rounded-xl bg-[#0E0722] p-2">
-                  <p className="text-[10px] text-[#9E95C2] font-semibold">Streak</p>
-                  <p className="text-xs font-bold text-amber-300 font-mono-tabular">
-                    🔥 {activeStreakDays}d
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                {room.participantUids.length === 0 ? (
-                  <p className="text-xs text-[#9E95C2]">You are the first scholar here.</p>
-                ) : (
-                  room.participantUids.map((uid, idx) => {
-                    const isRoomHost = uid === room.hostUid;
-                    const isMe = uid === state.uid;
-                    const profile = state.directoryProfiles.find((pr) => pr.uid === uid);
-                    const name = isMe
-                      ? state.displayName
-                      : profile?.displayName || room.participants[idx] || (isRoomHost ? room.hostName : `Scholar ${idx + 1}`);
-                    const initials = isMe
-                      ? state.initials
-                      : profile?.initials || name.slice(0, 2).toUpperCase();
-                    const avatarColor = isMe
-                      ? state.avatarColor
-                      : profile?.avatarColor || '#6534FF';
-                    const photoUrl = isMe ? state.photoUrl : profile?.photoUrl;
-                    const msgs = chatCountByUid[uid] ?? 0;
-                    return (
-                      <div
-                        key={uid}
-                        className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${
-                          isMe ? 'bg-violet-600/20 border border-violet-500/35' : 'bg-[#0E0722]'
-                        }`}>
-                        <span className="text-[11px] font-bold text-[#9E95C2] w-4 font-mono-tabular">
-                          #{idx + 1}
-                        </span>
-                        <div
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-extrabold text-white shrink-0 overflow-hidden"
-                          style={{ backgroundColor: avatarColor }}>
-                          {photoUrl ? (
-                            <img src={photoUrl} alt={name} className="w-full h-full object-cover" />
-                          ) : (
-                            initials
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs font-semibold text-white truncate">
-                              {name}
-                            </span>
-                            {isRoomHost && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
-                            {isMe && (
-                              <span className="text-[10px] text-violet-300 font-bold">(You)</span>
-                            )}
-                          </div>
-                          <p className="text-[10px] text-[#9E95C2]">
-                            {isMe ? `${activeStatusObj.emoji} ${activeStatusObj.label}` : 'Studying live'}
-                            {msgs > 0 ? ` · ${msgs} msg${msgs > 1 ? 's' : ''}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {shortcutsOpen && (
-            <div className="fixed top-16 right-4 z-50 w-60 rounded-2xl bg-[#190F36] border border-[#2D1F5B] p-3.5 shadow-2xl space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-white">Room Shortcuts</span>
-                <button
-                  type="button"
-                  onClick={() => setShortcutsOpen(false)}
-                  className="text-[#9E95C2] hover:text-white cursor-pointer">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="space-y-1 text-[11px] text-[#C4BBE8]">
-                <div className="flex justify-between"><span>Start / Pause timer</span><kbd className="px-1.5 py-0.5 rounded bg-[#0E0722] font-mono">Space</kbd></div>
-                <div className="flex justify-between"><span>Mute / Unmute mic</span><kbd className="px-1.5 py-0.5 rounded bg-[#0E0722] font-mono">M</kbd></div>
-                <div className="flex justify-between"><span>Toggle camera</span><kbd className="px-1.5 py-0.5 rounded bg-[#0E0722] font-mono">C</kbd></div>
-                <div className="flex justify-between"><span>Camera grid</span><kbd className="px-1.5 py-0.5 rounded bg-[#0E0722] font-mono">G</kbd></div>
-                <div className="flex justify-between"><span>Zen HUD mode</span><kbd className="px-1.5 py-0.5 rounded bg-[#0E0722] font-mono">Z</kbd></div>
-              </div>
-            </div>
-          )}
-          {(streakNotice || mediaNotice) && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-600/95 text-white text-xs font-bold shadow-xl">
-              {streakNotice || mediaNotice}
-            </div>
-          )}
 
           {/* Invite Friends Popover */}
           {inviteOpen && (
@@ -1553,7 +1124,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                         <button
                           key={uid}
                           type="button"
-                          onClick={() => setLeaderboardOpen(true)}
                           title={`${name}${isParticipantHost ? ' (Host)' : ''} — Studying in room`}
                           className="relative group cursor-pointer shrink-0">
                           <div
@@ -1605,121 +1175,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
               </div>
 
             </div>
-
-            {/* StudyVerse AI Study Coach Drawer */}
-            {aiOpen && (
-              <div className="fixed left-4 lg:left-[116px] bottom-20 z-50 w-[92vw] max-w-sm rounded-2xl bg-[#161030]/96 border border-violet-500/40 shadow-2xl backdrop-blur-md flex flex-col overflow-hidden animate-soft-in">
-                <div className="flex items-center justify-between px-4 py-3 bg-[#6534FF]">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-white" />
-                    <span className="text-xs font-bold text-white">StudyVerse AI Coach</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAiKeyOpen((v) => !v)}
-                      title="Configure Gemini API key (optional)"
-                      className="text-white/80 hover:text-white cursor-pointer">
-                      <Settings className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAiOpen(false)}
-                      className="text-white/80 hover:text-white cursor-pointer">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {aiKeyOpen && (
-                  <div className="px-3.5 py-2.5 bg-[#0E0722] border-b border-[#2D1F5B] space-y-1.5">
-                    <p className="text-[10px] text-[#9E95C2]">
-                      Optional: Paste a Gemini API key for live AI answers (stored locally in your browser).
-                    </p>
-                    <input
-                      type="password"
-                      value={aiApiKey}
-                      onChange={(e) => handleSaveAiKey(e.target.value)}
-                      placeholder="AIza... (leave blank for built-in coach)"
-                      className="w-full rounded-lg bg-[#190F36] border border-[#2D1F5B] px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-violet-500"
-                    />
-                  </div>
-                )}
-
-                <div className="p-3 space-y-2.5 max-h-64 overflow-y-auto">
-                  {aiMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-line ${
-                        msg.role === 'user'
-                          ? 'bg-[#6534FF]/30 border border-violet-400/30 text-white ml-6'
-                          : 'bg-[#0E0722] border border-white/10 text-gray-200 mr-4'
-                      }`}>
-                      <p>{msg.text}</p>
-                      {msg.suggestedTasks && msg.suggestedTasks.length > 0 && (
-                        <div className="mt-2 space-y-1">
-                          {msg.suggestedTasks.map((t) => (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => addTodo(t, room.tag, todayKey)}
-                              className="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-violet-600/25 hover:bg-violet-600/45 text-[11px] font-semibold text-violet-200 cursor-pointer">
-                              <span className="truncate">+ {t}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {aiLoading && (
-                    <p className="text-[11px] text-violet-300 animate-pulse px-1">
-                      Thinking...
-                    </p>
-                  )}
-                </div>
-
-                <div className="px-3 pb-2 flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => askStudyAi('Break down my current task', 'breakdown')}
-                    className="px-2.5 py-1 rounded-full bg-[#22174A] hover:bg-violet-600/40 text-[10px] font-bold text-violet-200 cursor-pointer">
-                    Break down task
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => askStudyAi('Quiz me on my notes', 'quiz')}
-                    className="px-2.5 py-1 rounded-full bg-[#22174A] hover:bg-violet-600/40 text-[10px] font-bold text-violet-200 cursor-pointer">
-                    Quiz me
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => askStudyAi('Plan my next focus block', 'plan')}
-                    className="px-2.5 py-1 rounded-full bg-[#22174A] hover:bg-violet-600/40 text-[10px] font-bold text-violet-200 cursor-pointer">
-                    Plan block
-                  </button>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    askStudyAi(aiInput);
-                  }}
-                  className="p-2.5 border-t border-white/10 bg-[#0E0722] flex items-center gap-2">
-                  <input
-                    value={aiInput}
-                    onChange={(e) => setAiInput(e.target.value)}
-                    placeholder="Ask StudyVerse AI..."
-                    className="flex-1 bg-transparent text-xs text-white placeholder:text-[#7E74A8] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={aiLoading || !aiInput.trim()}
-                    className="p-1.5 rounded-lg bg-[#6534FF] hover:bg-violet-500 disabled:opacity-40 text-white cursor-pointer">
-                    <Send className="w-3.5 h-3.5" />
-                  </button>
-                </form>
-              </div>
-            )}
 
             {/* Center Stage: Floating Resizable Camera Window */}
             <div className="flex-1 flex items-start justify-start min-w-0 px-2 pt-1">
@@ -2355,12 +1810,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 <ImageIcon className="w-5 h-5" />
               </button>
 
-              <button
-                type="button"
-                onClick={() => setZenMode((v) => !v)}
-                title="Toggle Zen HUD (Z)"
-                className="w-[22px] h-[22px] rounded-full bg-[#5B21F5] ring-2 ring-white/80 hover:scale-110 transition cursor-pointer"
-              />
+              <span className="w-[22px] h-[22px] rounded-full bg-[#5B21F5] ring-2 ring-white/80" />
 
               <div className="h-4 w-px bg-white/15" />
 
@@ -2401,143 +1851,19 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
           </div>
 
           {moreMenuOpen && (
-            <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 w-60 rounded-2xl bg-[#190F36] border border-[#2D1F5B] p-2.5 shadow-2xl space-y-1 text-xs animate-soft-in">
-              <div className="px-2.5 py-1.5 rounded-lg bg-[#0E0722] flex items-center justify-between font-mono-tabular">
-                <span className="text-amber-200 font-semibold">🔥 {activeStreakDays}d streak</span>
-                <span className="text-violet-300 font-bold">
-                  {Math.min(10, Math.floor((roomStaySeconds % 600) / 60))}/10m
-                </span>
-              </div>
+            <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-52 rounded-2xl bg-white text-gray-900 p-1.5 shadow-2xl animate-soft-in">
               <button
                 type="button"
                 onClick={() => {
                   setMoreMenuOpen(false);
-                  setScratchpadOpen((v) => !v);
+                  setLeaveConfirmOpen(true);
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <NotebookPen className="w-3.5 h-3.5 text-violet-300" />
-                Room scratchpad
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100 text-sm font-medium text-gray-800 cursor-pointer">
+                <ArrowLeft className="w-4 h-4" />
+                Leave room
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  handleToggleFullscreen();
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-violet-300" /> : <Maximize2 className="w-3.5 h-3.5 text-violet-300" />}
-                {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleFavoriteRoom(room.id)}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-rose-500 text-rose-500' : 'text-violet-300'}`} />
-                {isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  setStatusMenuOpen(true);
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <span>{activeStatusObj.emoji}</span>
-                Focus status: {activeStatusObj.label}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  setLeaderboardOpen(true);
-                }}
-                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                Room leaderboard ({Math.max(1, room.participants.length)})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  setZenMode(true);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <span className="inline-flex items-center gap-2">
-                  <EyeOff className="w-3.5 h-3.5 text-violet-300" />
-                  Zen Mode (Hide HUD)
-                </span>
-                <kbd className="text-[10px] text-[#9E95C2] font-mono">Z</kbd>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  setShortcutsOpen(true);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
-                <span>Keyboard Shortcuts</span>
-                <kbd className="text-[10px] text-[#9E95C2] font-mono">?</kbd>
-              </button>
-              {hasMovedWidgets && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetWidgetLayout();
-                    setMoreMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-violet-300 cursor-pointer">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset Sidebar Layout
-                </button>
-              )}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Quick Room Scratchpad Drawer */}
-      {scratchpadOpen && (
-        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md rounded-2xl bg-[#190F36]/95 border border-[#2D1F5B] p-4 shadow-2xl space-y-3 backdrop-blur-md animate-soft-in">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <NotebookPen className="w-4 h-4 text-violet-300" />
-              <span className="text-xs font-bold text-white">Room Scratchpad</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setScratchpadOpen(false)}
-              className="text-[#9E95C2] hover:text-white cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <textarea
-            rows={5}
-            value={scratchpadText}
-            onChange={(e) => setScratchpadText(e.target.value)}
-            placeholder="Jot down formulas, problem ideas, or quick notes for this room..."
-            className="w-full rounded-xl bg-[#0E0722] border border-[#2D1F5B] p-3 text-xs text-white placeholder:text-[#7E74A8] focus:outline-none focus:border-violet-500 resize-none"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[#9E95C2] font-mono-tabular">
-              {scratchpadText.length} chars · auto-saved
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyScratchpad}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-white cursor-pointer">
-                <Copy className="w-3 h-3" />
-                {scratchpadCopied ? 'Copied' : 'Copy'}
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveScratchpadToDailyNote}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#6534FF] hover:bg-violet-500 text-[11px] font-bold text-white cursor-pointer">
-                <Check className="w-3 h-3" />
-                {scratchpadSaved ? 'Saved to Daily Note' : 'Save to Daily Note'}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { CommandPalette } from '@/components/CommandPalette';
 import { useStore } from '@/context/StoreContext';
 import { compressAvatarFile } from '@/lib/avatar';
 import { PublicRoomsPage } from '@/pages/PublicRoomsPage';
@@ -87,7 +86,6 @@ export function AppShell() {
   });
   const [activeRoom, setActiveRoom] = useState<PublicRoom | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [nameInput, setNameInput] = useState(state.displayName);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -104,19 +102,11 @@ export function AppShell() {
   useEffect(() => {
     const goOnline = () => setIsOffline(false);
     const goOffline = () => setIsOffline(true);
-    const onCmdK = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandOpen((v) => !v);
-      }
-    };
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
-    window.addEventListener('keydown', onCmdK);
     return () => {
       window.removeEventListener('online', goOnline);
       window.removeEventListener('offline', goOffline);
-      window.removeEventListener('keydown', onCmdK);
     };
   }, []);
 
@@ -393,18 +383,6 @@ export function AppShell() {
       </nav>
 
       {/* Modals & Room View */}
-      <CommandPalette
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        rooms={state.rooms}
-        onNavigate={setActiveTab}
-        onOpenRoom={handleOpenRoom}
-        onCreateRoom={() => setCreateOpen(true)}
-        onOpenProfile={() => {
-          setNameInput(state.displayName);
-          setProfileOpen(true);
-        }}
-      />
 
       <Suspense fallback={null}>
         <CreateRoomModal
