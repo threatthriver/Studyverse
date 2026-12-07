@@ -243,9 +243,9 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen h-screen w-full bg-[#0E0722] text-white flex flex-col md:flex-row overflow-hidden">
+    <div className="min-h-screen h-screen w-full bg-[#1A0B3D] text-white flex flex-col md:flex-row overflow-hidden">
       {/* Left Vertical Icon Rail (Desktop / Tablet) */}
-      <aside className="hidden md:flex w-[68px] shrink-0 bg-[#140B2E] border-r border-[#2D1F5B] flex-col items-center justify-between py-4">
+      <aside className="hidden md:flex w-[76px] shrink-0 bg-[#150A33] flex-col items-center gap-5 py-4">
         <button
           type="button"
           onClick={showWelcome}
@@ -270,7 +270,9 @@ export function AppShell() {
           </svg>
         </button>
 
-        <nav className="flex flex-col items-center gap-3.5">
+        <div className="w-8 h-px bg-white/15 -mt-1" />
+
+        <nav className="flex-1 flex flex-col items-center gap-4 pt-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.key;
@@ -280,10 +282,10 @@ export function AppShell() {
                 type="button"
                 onClick={() => setActiveTab(item.key)}
                 title={item.label}
-                className={`w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer ${
+                className={`w-12 h-12 rounded-full flex items-center justify-center transition cursor-pointer ${
                   active
-                    ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/35'
-                    : 'bg-[#1E1442] text-[#A299C7] hover:text-white hover:bg-[#271A54]'
+                    ? 'bg-[#5B21F5] text-white shadow-lg shadow-violet-600/35'
+                    : 'bg-[#251A4D] text-white/90 hover:bg-[#2F2160]'
                 }`}>
                 <Icon className="w-5 h-5" />
               </button>
@@ -291,31 +293,31 @@ export function AppShell() {
           })}
           <button
             type="button"
-            onClick={() => setCommandOpen(true)}
-            title="Quick Jump (⌘K / Ctrl+K)"
-            className="w-11 h-11 rounded-full bg-[#1E1442] text-[#A299C7] hover:text-white hover:bg-[#271A54] flex items-center justify-center transition cursor-pointer mt-1">
-            <Search className="w-4 h-4" />
+            onClick={() => {
+              setNameInput(state.displayName);
+              setProfileOpen(true);
+            }}
+            title="Profile & Settings"
+            className="w-10 h-10 rounded-full bg-amber-400 text-[#110629] border-2 border-emerald-500 flex items-center justify-center text-xs font-extrabold cursor-pointer overflow-hidden">
+            {state.photoUrl ? (
+              <img
+                src={state.photoUrl}
+                alt={state.displayName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              state.initials
+            )}
           </button>
         </nav>
 
-        <button
-          type="button"
-          onClick={() => {
-            setNameInput(state.displayName);
-            setProfileOpen(true);
-          }}
-          title="Profile & Settings"
-          className="w-9 h-9 rounded-full bg-amber-400 text-[#110629] border-2 border-emerald-500 flex items-center justify-center text-xs font-extrabold cursor-pointer overflow-hidden">
-          {state.photoUrl ? (
-            <img
-              src={state.photoUrl}
-              alt={state.displayName}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            state.initials
-          )}
-        </button>
+          <button
+        type="button"
+            onClick={() => setCommandOpen(true)}
+            title="Quick Jump (⌘K / Ctrl+K)"
+            className="w-11 h-11 rounded-full bg-[#1E1442] text-[#A299C7] hover:text-white hover:bg-[#271A54] flex items-center justify-center transition cursor-pointer ">
+            <Search className="w-4 h-4" />
+          </button>
       </aside>
 
       {/* Main Page View */}

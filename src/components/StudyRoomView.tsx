@@ -1237,15 +1237,16 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         <div className="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-4 overflow-y-auto lg:overflow-hidden">
           {/* Top Center Pill */}
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="inline-flex items-center gap-3.5 px-5 py-2 rounded-full bg-[#0B061D]/92 border border-violet-500/35 backdrop-blur-md shadow-2xl">
+            <div className="inline-flex items-center gap-3 pl-4 pr-2 py-1.5 rounded-full bg-black/90 backdrop-blur-md shadow-2xl">
               <button
                 type="button"
                 onClick={() => setLeaveConfirmOpen(true)}
                 aria-label="Leave room"
-                className="p-1 text-white/85 hover:text-white cursor-pointer">
+                title="Leave room"
+                className="p-1 text-white hover:text-violet-200 cursor-pointer">
                 <ArrowLeft className="w-4 h-4" />
               </button>
-
+              <div className="h-5 w-px bg-white/20" />
               <button
                 type="button"
                 onClick={() => {
@@ -1257,45 +1258,16 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                   setEditChatPerm(room.chatPermission);
                   setRoomSettingsOpen(true);
                 }}
-                className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-white hover:text-violet-300 transition cursor-pointer max-w-[220px] sm:max-w-[340px]">
-                {isHost && <Settings className="w-4 h-4 text-violet-300 shrink-0" />}
+                className="inline-flex items-center gap-2 text-sm sm:text-[15px] font-bold text-white hover:text-violet-200 transition cursor-pointer max-w-[220px] sm:max-w-[340px]">
+                <Settings className="w-4 h-4 text-white shrink-0" />
                 <span className="truncate">{room.title}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => toggleFavoriteRoom(room.id)}
-                aria-label="Favorite room"
-                className="p-1 cursor-pointer">
-                <Heart
-                  className={`w-4 h-4 ${
-                    isFavorite ? 'fill-rose-500 text-rose-500' : 'text-white/75 hover:text-white'
-                  }`}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusMenuOpen((v) => !v)}
-                title="Set your focus status"
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${activeStatusObj.badgeClass}`}>
-                <span>{activeStatusObj.emoji}</span>
-                <span>{activeStatusObj.label}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLeaderboardOpen((v) => !v)}
-                title="Room scholars & leaderboard"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-200 transition cursor-pointer">
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                <span>{Math.max(1, room.participants.length)}</span>
-              </button>
-
+              <div className="h-5 w-px bg-white/20" />
               <button
                 type="button"
                 onClick={() => setInviteOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#6534FF] hover:bg-violet-500 text-xs sm:text-sm font-bold text-white transition cursor-pointer">
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#5B21F5] hover:bg-[#6D3BFF] text-xs sm:text-sm font-semibold text-white transition cursor-pointer">
                 <UserPlus className="w-4 h-4" />
                 Add
               </button>
@@ -1513,7 +1485,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
           {/* Middle Row: Left Floating Pill + Right 3-Widget Stack */}
           <div className="flex-1 flex flex-col lg:flex-row justify-between gap-4 py-3 min-h-0">
             {/* Left Floating Rail */}
-            <div className="hidden lg:flex w-[92px] shrink-0 flex-col items-center justify-between py-3.5 px-2 rounded-2xl bg-[#0B061D]/90 border border-white/10 backdrop-blur-md self-stretch shadow-2xl">
+            <div className="hidden lg:flex w-[92px] shrink-0 flex-col items-center justify-between py-3.5 px-2 rounded-2xl bg-[#0A0B14]/95 backdrop-blur-md self-stretch shadow-2xl">
               <div className="flex flex-col items-center gap-3.5 w-full">
                 <div className="relative">
                   <div className="w-14 h-14 rounded-full bg-amber-400 text-[#110629] flex items-center justify-center text-base font-extrabold overflow-hidden ring-2 ring-violet-400/60">
@@ -1814,16 +1786,16 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
             </div>
 
             {/* Right 3-Widget Unified Panel (Draggable Cards) */}
-            <div className="w-full lg:w-[356px] rounded-2xl bg-[#0B061D]/90 border border-white/10 backdrop-blur-md p-2.5 flex flex-col gap-2.5 lg:h-full min-h-0 shadow-2xl">
+            <div className="w-full lg:w-[356px] rounded-2xl bg-[#0A0B14]/95 backdrop-blur-md p-2.5 flex flex-col gap-2.5 lg:h-full min-h-0 shadow-2xl">
               {/* 1. Group / Personal Timer */}
               <div
                 style={{
                   transform: `translate3d(${widgetOffsets.timer.x}px, ${widgetOffsets.timer.y}px, 0)`,
                 }}
-                className="relative z-30 rounded-xl bg-[#16192C]/90 border border-white/10 overflow-visible">
+                className="relative z-30 rounded-xl bg-[#1B1D2E] border border-black/40 overflow-visible">
                 <div
                   onPointerDown={(e) => startWidgetDrag('timer', e)}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#6534FF] touch-none cursor-grab active:cursor-grabbing">
+                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
                   <button
                     type="button"
                     onClick={() => setTimerScope((s) => (s === 'group' ? 'personal' : 'group'))}
@@ -1909,7 +1881,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
 
                 <div className="p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-5xl font-bold text-white font-mono-tabular tracking-tight">
+                    <span className="text-[44px] leading-none text-white font-digital">
                       {formatTimer(secondsLeft)}
                     </span>
                     <div className="flex items-center gap-2.5">
@@ -2008,13 +1980,13 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 style={{
                   transform: `translate3d(${widgetOffsets.tasks.x}px, ${widgetOffsets.tasks.y}px, 0)`,
                 }}
-                className="relative z-20 rounded-xl bg-[#16192C]/90 border border-white/10 flex flex-col">
+                className="relative z-20 rounded-xl bg-[#1B1D2E] border border-black/40 flex flex-col">
                 <div
                   onPointerDown={(e) => startWidgetDrag('tasks', e)}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#6534FF] touch-none cursor-grab active:cursor-grabbing">
+                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
                   <span className="text-sm font-bold text-white">My tasks ▾</span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0B061D]/65 text-xs font-bold text-white font-mono-tabular">
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/35 text-xs font-semibold text-white">
+                    <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-400" />
                     {doneCount}/{todayTodos.length}
                   </span>
                 </div>
@@ -2181,7 +2153,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 style={{
                   transform: `translate3d(${widgetOffsets.chat.x}px, ${widgetOffsets.chat.y}px, 0)`,
                 }}
-                className="relative z-10 flex-1 min-h-[160px] rounded-xl bg-[#16192C]/90 border border-white/10 flex flex-col overflow-hidden">
+                className="relative z-10 flex-1 min-h-[160px] rounded-xl bg-[#1B1D2E] border border-black/40 flex flex-col overflow-hidden">
                 <div
                   onPointerDown={(e) => startWidgetDrag('chat', e)}
                   className="flex items-center justify-between px-4 py-2.5 bg-[#6534FF] shrink-0 touch-none cursor-grab active:cursor-grabbing">
@@ -2391,7 +2363,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
 
           {/* Bottom Floating Media / Controls Pill */}
           <div className="flex justify-center pt-1">
-            <div className="inline-flex items-center gap-3 sm:gap-4 px-3.5 py-2 rounded-full bg-[#0B061D]/92 border border-white/10 backdrop-blur-md shadow-xl max-w-full">
+            <div className="inline-flex items-center gap-3.5 sm:gap-5 pl-2 pr-4 py-1.5 rounded-full bg-black/90 backdrop-blur-md shadow-xl max-w-full">
               <button
                 type="button"
                 onClick={() => setPlaylistModalOpen(true)}
@@ -2426,30 +2398,12 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
 
               <button
                 type="button"
-                onClick={() => setScratchpadOpen((v) => !v)}
-                title="Room scratchpad"
-                className={`cursor-pointer ${
-                  scratchpadOpen ? 'text-violet-300' : 'text-gray-200 hover:text-white'
-                }`}>
-                <NotebookPen className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setZenMode((v) => !v)}
                 title="Toggle Zen HUD (Z)"
                 className="w-5 h-5 rounded-full bg-[#6534FF] ring-2 ring-white/80 hover:scale-110 transition cursor-pointer"
               />
 
               <div className="h-4 w-px bg-white/15" />
-
-              <button
-                type="button"
-                onClick={handleToggleMic}
-                title={muted ? 'Unmute mic' : 'Mute mic'}
-                className={`cursor-pointer ${muted ? 'text-rose-400' : 'text-emerald-400'}`}>
-                {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </button>
 
               <button
                 type="button"
@@ -2461,23 +2415,21 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
 
               <button
                 type="button"
+                onClick={handleToggleMic}
+                title={muted ? 'Unmute mic' : 'Mute mic'}
+                className={`cursor-pointer ${muted ? 'text-rose-400' : 'text-emerald-400'}`}>
+                {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleToggleScreenShare}
                 title="Share screen preview"
                 className={`cursor-pointer ${screenStream ? 'text-emerald-400' : 'text-gray-200 hover:text-white'}`}>
                 <MonitorUp className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={handleToggleFullscreen}
-                title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen focus'}
-                className="text-gray-200 hover:text-white cursor-pointer">
-                {isFullscreen ? (
-                  <Minimize2 className="w-4 h-4 text-violet-300" />
-                ) : (
-                  <Maximize2 className="w-4 h-4" />
-                )}
-              </button>
+              <div className="h-5 w-px bg-white/20" />
 
               <button
                 type="button"
@@ -2497,6 +2449,53 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                   {Math.min(10, Math.floor((roomStaySeconds % 600) / 60))}/10m
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setScratchpadOpen((v) => !v);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
+                <NotebookPen className="w-3.5 h-3.5 text-violet-300" />
+                Room scratchpad
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  handleToggleFullscreen();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-violet-300" /> : <Maximize2 className="w-3.5 h-3.5 text-violet-300" />}
+                {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleFavoriteRoom(room.id)}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
+                <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-rose-500 text-rose-500' : 'text-violet-300'}`} />
+                {isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setStatusMenuOpen(true);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
+                <span>{activeStatusObj.emoji}</span>
+                Focus status: {activeStatusObj.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setLeaderboardOpen(true);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-[#24174A] text-gray-200 cursor-pointer">
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                Room leaderboard ({Math.max(1, room.participants.length)})
+              </button>
               <button
                 type="button"
                 onClick={() => {

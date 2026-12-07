@@ -30,21 +30,21 @@ export function RoomCard({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpen();
       }}
-      className={`group relative h-56 rounded-2xl overflow-hidden cursor-pointer flex flex-col justify-between p-3.5 transition-all hover:scale-[1.01] ${
+      className={`group relative aspect-[1.04] min-h-[260px] rounded-2xl overflow-hidden cursor-pointer flex flex-col justify-between p-4 transition-all hover:scale-[1.01] ${
         room.highlighted
           ? 'ring-2 ring-rose-400/90 border border-rose-400/50'
-          : 'border border-[#2D1F5B] hover:border-violet-500/60'
+          : 'hover:ring-2 hover:ring-violet-500/60'
       }`}>
       <img
         src={room.customBgUrl || ROOM_COVERS[room.coverKey]?.src || ROOM_COVERS.mountain.src}
         alt={room.title}
         className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0E0722]/20 via-[#0E0722]/55 to-[#0E0722]/95" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/25 to-black/70" />
 
       <div className="relative z-10 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-violet-600/90 flex items-center justify-center shadow">
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#4F7BFF] to-[#8B3DFF] flex items-center justify-center shadow">
             {room.access === 'private' || room.access === 'locked' ? (
               <Lock className="w-4 h-4 text-white" />
             ) : isHost ? (
@@ -59,7 +59,7 @@ export function RoomCard({
               .map((initials, idx) => (
                 <div
                   key={`${room.id}-av-${idx}`}
-                  className="w-7 h-7 rounded-full border-2 border-[#190F36] flex items-center justify-center text-[10px] font-extrabold text-white"
+                  className="w-9 h-9 rounded-full border-2 border-white/90 flex items-center justify-center text-[10px] font-extrabold text-white"
                   style={{ backgroundColor: avatarColors[idx % avatarColors.length] }}>
                   {initials}
                 </div>
@@ -98,18 +98,18 @@ export function RoomCard({
       </div>
 
       <div className="relative z-10 space-y-2">
-        <h3 className="text-base font-bold text-white truncate">{room.title}</h3>
+        <h3 className="text-xl font-bold text-white truncate drop-shadow">{room.title}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0E0722]/80 text-[11px] font-semibold text-gray-100">
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-sm text-[13px] font-semibold text-white">
             <Music2 className="w-3 h-3 text-pink-400" />
             {room.music}
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0E0722]/80 text-[11px] font-semibold text-gray-100 font-mono-tabular">
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-sm text-[13px] font-semibold text-white font-mono-tabular">
             <AlarmClock className="w-3 h-3 text-amber-400" />
             {room.cycle}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0E0722]/80 text-[11px] font-semibold text-gray-100">
+        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-sm text-[13px] font-semibold text-white">
           <Flame className="w-3 h-3 text-emerald-400" />
           {room.modeLabel}
         </span>

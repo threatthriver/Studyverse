@@ -352,7 +352,7 @@ export function RightSidebar({ showSuggested = true }: RightSidebarProps) {
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="text-[11px] font-bold tracking-wider uppercase text-[#9E95C2]">
-              StudyVerse Members
+              Suggested friends
             </h3>
             <button
               type="button"
