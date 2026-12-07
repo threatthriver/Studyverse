@@ -13,7 +13,7 @@ const CYCLES = [
 ];
 
 const MUSIC_OPTIONS = ['Lo-Fi', 'Classical', 'Rain', 'Ambient', 'Silent'];
-const COVER_KEYS: RoomCoverKey[] = ['mountain', 'lofi', 'library', 'garden', 'cave'];
+const COVER_KEYS = Object.keys(ROOM_COVERS) as RoomCoverKey[];
 const TAGS: SubjectTag[] = ['icpc', 'mit', 'math', 'school', 'health'];
 
 interface CreateRoomModalProps {

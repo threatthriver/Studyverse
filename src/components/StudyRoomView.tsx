@@ -69,7 +69,7 @@ interface StudyRoomViewProps {
   onExit: () => void;
 }
 
-const COVER_KEYS: RoomCoverKey[] = ['mountain', 'lofi', 'library', 'garden', 'cave'];
+const COVER_KEYS = Object.keys(ROOM_COVERS) as RoomCoverKey[];
 const PLAYLIST_CATEGORIES = ['All', 'Classical', 'Lo-Fi', 'Meditative Ambient', 'Jazz', 'Synthwave'];
 const WIDGET_OFFSETS_KEY = 'studyverse_room_widget_offsets_v1';
 
