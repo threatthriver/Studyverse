@@ -1,0 +1,17 @@
+{
+  "name": "Studyverse — Virtual Library & Mastery Space",
+  "short_name": "Studyverse",
+  "description": "Live study rooms, spaced-repetition recall lab, syllabus planner, and focus analytics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0E0722",
+  "theme_color": "#0E0722",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

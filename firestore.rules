@@ -1,0 +1,670 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (StudyVerse — studyverse-bbe92 / studyverse-db)
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: profiles/{uid}
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, must equal {uid})
+//   - displayName: string (required, 1..60 chars)
+//   - initials: string (required, 0..4 chars)
+//   - avatarColor: string (required, 1..40 chars)
+//   - photoUrl: string | null (optional, 0..200000 chars)
+//   - bio: string (required, 0..160 chars)
+//   - activeRoomId: string | null (optional, 0..128 chars)
+//   - updatedAt: string (required, ISO-8601 date/datetime, 10..64 chars)
+//
+// Collection: users/{uid}
+// Document ID: {uid} (Firebase Auth UID — strictly private)
+// Fields:
+//   - uid: string (required, immutable, must equal {uid})
+//   - displayName: string (optional, 1..60 chars)
+//   - initials: string (optional, 0..4 chars)
+//   - email: string (optional, valid email, <= 254 chars)
+//   - avatarColor: string (optional, 1..40 chars)
+//   - photoUrl: string | null (optional, 0..200000 chars)
+//   - bio: string (optional, 0..160 chars)
+//   - joinedRoomIds: list (optional, <= 100 items)
+//   - favoriteRoomIds: list (optional, <= 100 items)
+//   - createdAt: timestamp | string (optional, immutable if set)
+//   - updatedAt: timestamp | string (optional)
+//
+// Subcollection: users/{uid}/todos/{todoId}
+// Fields:
+//   - title: string (required, 1..200 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - timeBlock: string | null (optional, 0..60 chars)
+//   - dateKey: string (required, YYYY-MM-DD)
+//   - completed: bool (required)
+//   - isCurrent: bool | null (optional)
+//   - subtasks: list (required, <= 50 items)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/goals/{goalId}
+// Fields:
+//   - title: string (required, 1..160 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - targetDate: string | null (optional, 0..80 chars)
+//   - topics: list (required, <= 100 items)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/sessions/{sessionId}
+// Fields:
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - minutes: number (required, > 0 && <= 1440)
+//   - note: string | null (optional, 0..500 chars)
+//   - roomTitle: string | null (optional, 0..100 chars)
+//   - dateKey: string (required, YYYY-MM-DD)
+//   - loggedAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/habits/{habitId}
+// Fields:
+//   - title: string (required, 1..120 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - completedDates: list (required, <= 1000 items)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/flashcards/{cardId}
+// Fields:
+//   - front: string (required, 1..1000 chars)
+//   - back: string (required, 1..2000 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - intervalDays: number (required, >= 0 && <= 36500)
+//   - nextReviewKey: string (required, YYYY-MM-DD)
+//   - reviews: number (required, >= 0 && <= 100000)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/mistakes/{mistakeId}
+// Fields:
+//   - problem: string (required, 1..300 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - cause: string (required, 0..1000 chars)
+//   - takeaway: string (required, 0..1000 chars)
+//   - resolved: bool (required)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: users/{uid}/notes/{dateKey}
+// Document ID: {dateKey} (YYYY-MM-DD)
+// Fields:
+//   - text: string (required, 0..10000 chars)
+//   - updatedAt: timestamp | string (required)
+//
+// Subcollection: users/{uid}/friends/{friendUid}
+// Document ID: {friendUid}
+// Fields:
+//   - friendUid: string (required, immutable, must equal {friendUid})
+//   - displayName: string (required, 1..60 chars)
+//   - initials: string (required, 0..4 chars)
+//   - avatarColor: string (required, 1..40 chars)
+//   - photoUrl: string | null (optional, 0..200000 chars)
+//   - bio: string (required, 0..160 chars)
+//   - addedAt: timestamp | string (required, immutable)
+//
+// Collection: rooms/{roomId}
+// Fields:
+//   - title: string (required, 1..80 chars)
+//   - description: string (required, 0..300 chars)
+//   - music: string (required, 1..100 chars)
+//   - playlistName: string (required, 0..100 chars)
+//   - cycle: string (required, 1..20 chars)
+//   - workMinutes: int (required, 1..240)
+//   - breakMinutes: int (required, 1..60)
+//   - modeLabel: string (required, 1..50 chars)
+//   - tag: string (required, 'icpc'|'mit'|'math'|'school'|'health')
+//   - coverKey: string (required, 'mountain'|'lofi'|'library'|'garden'|'cave')
+//   - access: string (required, 'public'|'private'|'locked')
+//   - micPermission: string (required, 'hosts'|'everyone')
+//   - chatPermission: string (required, 'hosts'|'everyone')
+//   - hostUid: string (required, immutable, 1..128 chars)
+//   - hostName: string (required, 1..60 chars)
+//   - participantUids: list (required, <= 50 items)
+//   - participants: list (required, <= 50 items)
+//   - customBgUrl: string | null (optional, 0..200000 chars)
+//   - youtubeVideoId: string | null (optional, 0..32 chars)
+//   - youtubeTitle: string | null (optional, 0..140 chars)
+//   - timerRunning: bool | null (optional)
+//   - timerPhase: string | null (optional, 'focus'|'break')
+//   - timerRemainingSec: int | null (optional, 0..86400)
+//   - timerUpdatedAt: string | null (optional, 0..64 chars)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// Subcollection: rooms/{roomId}/messages/{msgId}
+// Fields:
+//   - authorUid: string (required, immutable, 1..128 chars)
+//   - authorName: string (required, 1..60 chars)
+//   - text: string (required, 1..500 chars)
+//   - isSystem: bool (required)
+//   - createdAt: timestamp | string (required, immutable)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the caller owns the user-scoped document
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Ensure document contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Ensure document contains all required fields
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Ensure immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a string with length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate an optional string (omitted, null, or string within bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || data[field] == null || isValidString(data[field], minLen, maxLen);
+    }
+
+    // Validate an optional boolean (omitted, null, or bool)
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    // Validate an optional list (omitted, null, or list within max size)
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || data[field] == null || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate YYYY-MM-DD date key
+    function isValidDateKey(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // Validate ISO-8601 date or datetime string (e.g. 2026-12-06 or 2026-12-06T08:14:17.000Z)
+    function isValidDateString(val) {
+      return val is string &&
+        val.size() >= 10 &&
+        val.size() <= 64 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}.*)?$");
+    }
+
+    // Validate either a Firestore server/client timestamp or an ISO-8601 date string
+    function isValidTimestampOrDate(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    // StudyVerse enums
+    function isValidTag(tag) {
+      return tag in ['icpc', 'mit', 'math', 'school', 'health'];
+    }
+
+    function isValidCoverKey(coverKey) {
+      return coverKey in ['mountain', 'lofi', 'library', 'garden', 'cave'];
+    }
+
+    function isValidRoomAccess(access) {
+      return access in ['public', 'private', 'locked'];
+    }
+
+    function isValidRoomPermission(perm) {
+      return perm in ['hosts', 'everyone'];
+    }
+
+    // Parent room helpers for room subcollections
+    function roomExists(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function getRoom(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidProfile(data, uid) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'displayName', 'initials', 'avatarColor', 'photoUrl', 'bio', 'activeRoomId', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'uid', 'displayName', 'initials', 'avatarColor', 'bio', 'updatedAt'
+        ]) &&
+        isValidString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        isValidString(data.displayName, 1, 60) &&
+        isValidString(data.initials, 0, 4) &&
+        isValidString(data.avatarColor, 1, 40) &&
+        isValidOptionalString(data, 'photoUrl', 0, 200000) &&
+        isValidString(data.bio, 0, 160) &&
+        isValidOptionalString(data, 'activeRoomId', 0, 128) &&
+        isValidDateString(data.updatedAt);
+    }
+
+    function isValidUserDoc(data, uid) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'displayName', 'initials', 'email', 'avatarColor', 'photoUrl', 'bio',
+          'joinedRoomIds', 'favoriteRoomIds', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, ['uid']) &&
+        isValidString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        isValidOptionalString(data, 'displayName', 1, 60) &&
+        isValidOptionalString(data, 'initials', 0, 4) &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isValidOptionalString(data, 'avatarColor', 1, 40) &&
+        isValidOptionalString(data, 'photoUrl', 0, 200000) &&
+        isValidOptionalString(data, 'bio', 0, 160) &&
+        isValidOptionalList(data, 'joinedRoomIds', 100) &&
+        isValidOptionalList(data, 'favoriteRoomIds', 100) &&
+        (!('createdAt' in data) || data.createdAt == null || isValidTimestampOrDate(data.createdAt)) &&
+        (!('updatedAt' in data) || data.updatedAt == null || isValidTimestampOrDate(data.updatedAt));
+    }
+
+    function isValidTodo(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'tag', 'timeBlock', 'dateKey', 'completed', 'isCurrent', 'subtasks', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'tag', 'dateKey', 'completed', 'subtasks', 'createdAt'
+        ]) &&
+        isValidString(data.title, 1, 200) &&
+        isValidTag(data.tag) &&
+        isValidOptionalString(data, 'timeBlock', 0, 60) &&
+        isValidDateKey(data.dateKey) &&
+        data.completed is bool &&
+        isValidOptionalBool(data, 'isCurrent') &&
+        data.subtasks is list && data.subtasks.size() <= 50 &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    function isValidGoal(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'tag', 'targetDate', 'topics', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'tag', 'topics', 'createdAt'
+        ]) &&
+        isValidString(data.title, 1, 160) &&
+        isValidTag(data.tag) &&
+        isValidOptionalString(data, 'targetDate', 0, 80) &&
+        data.topics is list && data.topics.size() <= 100 &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    function isValidSession(data) {
+      return hasOnlyAllowedFields(data, [
+          'tag', 'minutes', 'note', 'roomTitle', 'dateKey', 'loggedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'tag', 'minutes', 'dateKey', 'loggedAt'
+        ]) &&
+        isValidTag(data.tag) &&
+        data.minutes is number && data.minutes > 0 && data.minutes <= 1440 &&
+        isValidOptionalString(data, 'note', 0, 500) &&
+        isValidOptionalString(data, 'roomTitle', 0, 100) &&
+        isValidDateKey(data.dateKey) &&
+        isValidTimestampOrDate(data.loggedAt);
+    }
+
+    function isValidHabit(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'tag', 'completedDates', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'tag', 'completedDates', 'createdAt'
+        ]) &&
+        isValidString(data.title, 1, 120) &&
+        isValidTag(data.tag) &&
+        data.completedDates is list && data.completedDates.size() <= 1000 &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    function isValidFlashcard(data) {
+      return hasOnlyAllowedFields(data, [
+          'front', 'back', 'tag', 'intervalDays', 'nextReviewKey', 'reviews', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'front', 'back', 'tag', 'intervalDays', 'nextReviewKey', 'reviews', 'createdAt'
+        ]) &&
+        isValidString(data.front, 1, 1000) &&
+        isValidString(data.back, 1, 2000) &&
+        isValidTag(data.tag) &&
+        data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 36500 &&
+        isValidDateKey(data.nextReviewKey) &&
+        data.reviews is number && data.reviews >= 0 && data.reviews <= 100000 &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    function isValidMistake(data) {
+      return hasOnlyAllowedFields(data, [
+          'problem', 'tag', 'cause', 'takeaway', 'resolved', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'problem', 'tag', 'cause', 'takeaway', 'resolved', 'createdAt'
+        ]) &&
+        isValidString(data.problem, 1, 300) &&
+        isValidTag(data.tag) &&
+        isValidString(data.cause, 0, 1000) &&
+        isValidString(data.takeaway, 0, 1000) &&
+        data.resolved is bool &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    function isValidNote(data) {
+      return hasOnlyAllowedFields(data, ['text', 'updatedAt']) &&
+        hasRequiredFields(data, ['text', 'updatedAt']) &&
+        isValidString(data.text, 0, 10000) &&
+        isValidTimestampOrDate(data.updatedAt);
+    }
+
+    function isValidFriend(data, friendUid) {
+      return hasOnlyAllowedFields(data, [
+          'friendUid', 'displayName', 'initials', 'avatarColor', 'photoUrl', 'bio', 'addedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'friendUid', 'displayName', 'initials', 'avatarColor', 'bio', 'addedAt'
+        ]) &&
+        isValidString(data.friendUid, 1, 128) &&
+        data.friendUid == friendUid &&
+        isValidString(data.displayName, 1, 60) &&
+        isValidString(data.initials, 0, 4) &&
+        isValidString(data.avatarColor, 1, 40) &&
+        isValidOptionalString(data, 'photoUrl', 0, 200000) &&
+        isValidString(data.bio, 0, 160) &&
+        isValidTimestampOrDate(data.addedAt);
+    }
+
+    function isValidRoom(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'description', 'music', 'playlistName', 'cycle',
+          'workMinutes', 'breakMinutes', 'modeLabel', 'tag', 'coverKey',
+          'access', 'micPermission', 'chatPermission', 'hostUid', 'hostName',
+          'participantUids', 'participants', 'customBgUrl', 'youtubeVideoId',
+          'youtubeTitle', 'timerRunning', 'timerPhase', 'timerRemainingSec',
+          'timerUpdatedAt', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'description', 'music', 'playlistName', 'cycle',
+          'workMinutes', 'breakMinutes', 'modeLabel', 'tag', 'coverKey',
+          'access', 'micPermission', 'chatPermission', 'hostUid', 'hostName',
+          'participantUids', 'participants', 'createdAt'
+        ]) &&
+        isValidString(data.title, 1, 80) &&
+        isValidString(data.description, 0, 300) &&
+        isValidString(data.music, 1, 100) &&
+        isValidString(data.playlistName, 0, 100) &&
+        isValidString(data.cycle, 1, 20) &&
+        data.workMinutes is int && data.workMinutes >= 1 && data.workMinutes <= 240 &&
+        data.breakMinutes is int && data.breakMinutes >= 1 && data.breakMinutes <= 60 &&
+        isValidString(data.modeLabel, 1, 50) &&
+        isValidTag(data.tag) &&
+        isValidCoverKey(data.coverKey) &&
+        isValidRoomAccess(data.access) &&
+        isValidRoomPermission(data.micPermission) &&
+        isValidRoomPermission(data.chatPermission) &&
+        isValidString(data.hostUid, 1, 128) &&
+        isValidString(data.hostName, 1, 60) &&
+        data.participantUids is list && data.participantUids.size() <= 50 &&
+        data.participants is list && data.participants.size() <= 50 &&
+        isValidOptionalString(data, 'customBgUrl', 0, 200000) &&
+        isValidOptionalString(data, 'youtubeVideoId', 0, 32) &&
+        isValidOptionalString(data, 'youtubeTitle', 0, 140) &&
+        isValidOptionalBool(data, 'timerRunning') &&
+        (!('timerPhase' in data) || data.timerPhase == null || data.timerPhase in ['focus', 'break']) &&
+        (!('timerRemainingSec' in data) || data.timerRemainingSec == null ||
+          (data.timerRemainingSec is int && data.timerRemainingSec >= 0 && data.timerRemainingSec <= 86400)) &&
+        isValidOptionalString(data, 'timerUpdatedAt', 0, 64) &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    // Verify non-host users only join or leave for themselves
+    function isValidParticipantSelfMembershipChange() {
+      let uid = request.auth.uid;
+      let oldUids = resource.data.participantUids;
+      let newUids = request.resource.data.participantUids;
+      let isJoining = !(uid in oldUids) &&
+        (uid in newUids) &&
+        newUids.hasAll(oldUids) &&
+        newUids.size() == oldUids.size() + 1;
+      let isLeaving = (uid in oldUids) &&
+        !(uid in newUids) &&
+        oldUids.hasAll(newUids) &&
+        newUids.size() == oldUids.size() - 1;
+      let isSameMembership = (uid in oldUids) && newUids == oldUids;
+      return isJoining || isLeaving || isSameMembership;
+    }
+
+    function isValidRoomMessage(data) {
+      return hasOnlyAllowedFields(data, [
+          'authorUid', 'authorName', 'text', 'isSystem', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'authorUid', 'authorName', 'text', 'isSystem', 'createdAt'
+        ]) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidString(data.authorName, 1, 60) &&
+        isValidString(data.text, 1, 500) &&
+        data.isSystem is bool &&
+        isValidTimestampOrDate(data.createdAt);
+    }
+
+    // ===============================================================
+    // 1. Public Study Buddy Directory: profiles/{uid}
+    // ===============================================================
+    match /profiles/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidProfile(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isValidProfile(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid']);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 2. Strictly Private User Root & Subcollections: users/{uid}
+    // ===============================================================
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserDoc(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isValidUserDoc(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+      allow delete: if isOwner(uid);
+
+      match /todos/{todoId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidTodo(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidTodo(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /goals/{goalId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidGoal(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidGoal(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidSession(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidSession(request.resource.data) &&
+          areImmutableFieldsUnchanged(['loggedAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /habits/{habitId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidHabit(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidHabit(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /flashcards/{cardId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidFlashcard(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidFlashcard(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /mistakes/{mistakeId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMistake(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidMistake(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /notes/{dateKey} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidDateKey(dateKey) &&
+          isValidNote(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidDateKey(dateKey) &&
+          isValidNote(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /friends/{friendUid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidFriend(request.resource.data, friendUid);
+        allow update: if isOwner(uid) &&
+          isValidFriend(request.resource.data, friendUid) &&
+          areImmutableFieldsUnchanged(['friendUid', 'addedAt']);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ===============================================================
+    // 3. Collaborative Study Rooms: rooms/{roomId}
+    // ===============================================================
+    match /rooms/{roomId} {
+      // List queries only return public rooms, hosted rooms, or joined rooms
+      allow list: if isAuthenticated() && (
+        resource.data.access == 'public' ||
+        resource.data.hostUid == request.auth.uid ||
+        request.auth.uid in resource.data.participantUids
+      );
+
+      // Single-doc get also supports invite-link access for private rooms
+      allow get: if isAuthenticated() && (
+        resource.data.access == 'public' ||
+        resource.data.access == 'private' ||
+        resource.data.hostUid == request.auth.uid ||
+        request.auth.uid in resource.data.participantUids
+      );
+
+      allow create: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
+        request.resource.data.hostUid == request.auth.uid &&
+        (request.resource.data.participantUids.size() == 0 ||
+          request.resource.data.participantUids == [request.auth.uid]);
+
+      allow update: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
+        (
+          // Host can update room configuration, timer state, and participants while keeping hostUid/createdAt immutable
+          (resource.data.hostUid == request.auth.uid &&
+            areImmutableFieldsUnchanged(['hostUid', 'createdAt'])) ||
+          // Existing participants can sync group timer state
+          (request.auth.uid in resource.data.participantUids &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'timerRunning', 'timerPhase', 'timerRemainingSec', 'timerUpdatedAt'
+            ])) ||
+          // Non-host users can only join/leave non-locked rooms by modifying participantUids/participants
+          (resource.data.access != 'locked' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids', 'participants']) &&
+            isValidParticipantSelfMembershipChange())
+        );
+
+      allow delete: if isAuthenticated() && resource.data.hostUid == request.auth.uid;
+
+      // ===============================================================
+      // 4. Room Chat Messages: rooms/{roomId}/messages/{msgId}
+      // ===============================================================
+      match /messages/{msgId} {
+        allow read: if isAuthenticated() &&
+          roomExists(roomId) &&
+          (
+            getRoom(roomId).data.access == 'public' ||
+            getRoom(roomId).data.access == 'private' ||
+            getRoom(roomId).data.hostUid == request.auth.uid ||
+            request.auth.uid in getRoom(roomId).data.participantUids
+          );
+
+        allow create: if isAuthenticated() &&
+          roomExists(roomId) &&
+          isValidRoomMessage(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          (
+            getRoom(roomId).data.hostUid == request.auth.uid ||
+            (
+              getRoom(roomId).data.chatPermission == 'everyone' &&
+              (
+                getRoom(roomId).data.access != 'locked' ||
+                request.auth.uid in getRoom(roomId).data.participantUids
+              )
+            )
+          );
+
+        allow update: if false;
+
+        allow delete: if isAuthenticated() &&
+          roomExists(roomId) &&
+          (
+            resource.data.authorUid == request.auth.uid ||
+            getRoom(roomId).data.hostUid == request.auth.uid
+          );
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Everything Else
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
