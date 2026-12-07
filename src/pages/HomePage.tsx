@@ -1,4 +1,4 @@
-import { Flame, Globe, Home, Hourglass, Plus } from 'lucide-react';
+import { Globe, Home, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { RightSidebar } from '@/components/RightSidebar';
@@ -51,16 +51,16 @@ export function HomePage({ onOpenRoom, onOpenCreate, onBrowsePublic }: HomePageP
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="px-5 md:px-7 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Home</h1>
+        <h1 className="text-xl sm:text-[22px] font-semibold text-white">Home</h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#221647] border border-[#2D1F5B] text-xs font-semibold text-white font-mono-tabular">
-            <Hourglass className="w-3.5 h-3.5 text-amber-400" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2A1F52] text-sm font-semibold text-white">
+            <span>⏳</span>
             {monthHours} h this month
           </span>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#221647] border border-[#2D1F5B] text-xs font-semibold text-white font-mono-tabular">
-            <Flame className="w-3.5 h-3.5 text-orange-400" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2A1F52] text-sm font-semibold text-white">
+            <span>🔥</span>
             {activeStreakDays} days
           </span>
 

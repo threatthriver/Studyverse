@@ -1,4 +1,4 @@
-import { Flame, Hourglass, Plus, Search, Target } from 'lucide-react';
+import { Plus, Search, Target } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { RightSidebar } from '@/components/RightSidebar';
@@ -71,40 +71,23 @@ export function PublicRoomsPage({ onOpenRoom, onOpenCreate }: PublicRoomsPagePro
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="px-5 md:px-7 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Public Rooms</h1>
+        <h1 className="text-xl sm:text-[22px] font-semibold text-white">Public Rooms</h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={cycleDailyGoal}
-            title="Click to adjust daily focus target"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#221647] border border-[#2D1F5B] hover:border-violet-500/50 text-xs font-semibold text-white font-mono-tabular cursor-pointer transition">
-            <Target className="w-3.5 h-3.5 text-emerald-400" />
-            <span>
-              {todayMinutes}/{dailyGoalMins}m
-            </span>
-            <span className="w-12 h-1.5 rounded-full bg-[#0E0722] overflow-hidden">
-              <span
-                className="block h-full bg-gradient-to-r from-emerald-400 to-violet-400 transition-all"
-                style={{ width: `${goalPct}%` }}
-              />
-            </span>
-          </button>
-
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#221647] border border-[#2D1F5B] text-xs font-semibold text-white font-mono-tabular">
-            <Hourglass className="w-3.5 h-3.5 text-amber-400" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2A1F52] text-sm font-semibold text-white">
+            <span>⏳</span>
             {monthHours} h this month
           </span>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#221647] border border-[#2D1F5B] text-xs font-semibold text-white font-mono-tabular">
-            <Flame className="w-3.5 h-3.5 text-orange-400" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2A1F52] text-sm font-semibold text-white">
+            <span>🔥</span>
             {activeStreakDays} days
           </span>
 
           <button
             type="button"
             onClick={onOpenCreate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#2E6BFF] to-[#8A2BE2] hover:brightness-110 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-violet-600/20">
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5B21F5] hover:bg-[#6D3BFF] text-sm font-semibold text-white transition cursor-pointer">
             <Plus className="w-4 h-4" />
             Create study room
           </button>
@@ -131,7 +114,23 @@ export function PublicRoomsPage({ onOpenRoom, onOpenCreate }: PublicRoomsPagePro
           })}
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={cycleDailyGoal}
+              title="Click to adjust daily focus target"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#190F36] border border-[#2D1F5B] hover:border-violet-500/50 text-xs font-semibold text-white font-mono-tabular cursor-pointer transition">
+              <Target className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                {todayMinutes}/{dailyGoalMins}m
+              </span>
+              <span className="w-12 h-1.5 rounded-full bg-[#0E0722] overflow-hidden">
+                <span
+                  className="block h-full bg-gradient-to-r from-emerald-400 to-violet-400 transition-all"
+                  style={{ width: `${goalPct}%` }}
+                />
+              </span>
+            </button>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'active' | 'newest')}
@@ -171,7 +170,7 @@ export function PublicRoomsPage({ onOpenRoom, onOpenCreate }: PublicRoomsPagePro
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                 {publicRooms.map((room) => (
                   <RoomCard
                     key={room.id}

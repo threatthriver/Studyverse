@@ -266,11 +266,151 @@ export function RightSidebar({ showSuggested = true }: RightSidebarProps) {
   ]);
 
   return (
-    <aside className="w-full lg:w-[272px] shrink-0 space-y-6">
+    <aside className="w-full lg:w-[272px] shrink-0 space-y-7 lg:sticky lg:top-0">
+      {/* Next Achievement */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[13px] font-semibold uppercase text-white/80">
+            Next Achievement
+          </h3>
+          <button
+            type="button"
+            onClick={() => setAchievementsOpen(true)}
+            className="text-[13px] font-medium text-white/70 hover:text-white cursor-pointer">
+            See all
+          </button>
+        </div>
+
+        <div
+          onClick={() => setAchievementsOpen(true)}
+          className="rounded-xl bg-[#271B4F] hover:bg-[#2E2159] p-3.5 flex items-center gap-3.5 cursor-pointer transition">
+          <div className="w-11 h-11 rounded-lg bg-[#3A2E66] flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5 text-amber-300" />
+          </div>
+          <div className="flex-1 min-w-0 space-y-1">
+            <p className="text-[15px] font-semibold text-white truncate">{nextAchievement.title}</p>
+            <p className="text-[13px] text-white/70 leading-snug">{nextAchievement.sub}</p>
+            <div className="flex items-center gap-2 pt-0.5">
+              <div className="flex-1 h-1.5 rounded-full bg-[#3A2E66] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-violet-500 transition-all"
+                  style={{ width: `${(nextAchievement.done / nextAchievement.target) * 100}%` }}
+                />
+              </div>
+              <span className="text-[13px] font-semibold text-white/80 font-mono-tabular">
+                {nextAchievement.done}/{nextAchievement.target}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Real Registered StudyVerse Users */}
+      {showSuggested && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-semibold uppercase text-white/80">
+              Suggested friends
+            </h3>
+            <button
+              type="button"
+              onClick={() => refreshDirectory()}
+              title="Refresh directory"
+              className="text-[#9E95C2] hover:text-white cursor-pointer">
+              <RefreshCw className="w-3 h-3" />
+            </button>
+          </div>
+
+          {suggested.length === 0 ? (
+            <p className="text-xs text-[#9E95C2]">
+              No other registered members found yet. Invite friends with a room link!
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {suggested.map((profile) => (
+                <div key={profile.uid} className="flex items-center gap-2.5">
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold text-white shrink-0 overflow-hidden"
+                    style={{ backgroundColor: profile.avatarColor }}>
+                    {profile.photoUrl ? (
+                      <img
+                        src={profile.photoUrl}
+                        alt={profile.displayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      profile.initials
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[15px] font-semibold text-white truncate">
+                      {profile.displayName}
+                    </p>
+                    <p className="text-xs text-white/60 truncate">
+                      ✨ {profile.bio || 'Study rooms in common'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addFriendProfile(profile)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#5B21F5] hover:bg-[#6D3BFF] text-xs font-semibold text-white transition cursor-pointer shrink-0">
+                    <UserPlus className="w-3 h-3" />
+                    Add
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* My Friends */}
+      <section className="space-y-2.5">
+        <h3 className="text-[13px] font-semibold uppercase text-white/80">
+          My Friends
+        </h3>
+
+        {state.friends.length === 0 ? (
+          <p className="text-xs text-[#9E95C2]">No friends added yet.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {state.friends.map((friend) => (
+              <button
+                key={friend.uid}
+                type="button"
+                onClick={() => removeFriend(friend.uid)}
+                title="Click to remove friend"
+                className="w-full flex items-center gap-2.5 text-left hover:bg-[#190F36] p-1 -mx-1 rounded-lg transition cursor-pointer">
+                <div className="relative shrink-0">
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold text-white overflow-hidden"
+                    style={{ backgroundColor: friend.avatarColor }}>
+                    {friend.photoUrl ? (
+                      <img
+                        src={friend.photoUrl}
+                        alt={friend.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      friend.initials
+                    )}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0E0722]" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-semibold text-white truncate">{friend.name}</p>
+                  <p className="text-xs text-white/60 truncate">{friend.subtitle}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Scholar Rank & XP */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-[11px] font-bold tracking-wider uppercase text-[#9E95C2]">
+          <h3 className="text-[13px] font-semibold uppercase text-white/80">
             Scholar Rank
           </h3>
           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 font-mono-tabular">
@@ -307,146 +447,6 @@ export function RightSidebar({ showSuggested = true }: RightSidebarProps) {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Next Achievement */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[11px] font-bold tracking-wider uppercase text-[#9E95C2]">
-            Next Achievement
-          </h3>
-          <button
-            type="button"
-            onClick={() => setAchievementsOpen(true)}
-            className="text-[11px] font-semibold text-[#9E95C2] hover:text-white cursor-pointer">
-            See all
-          </button>
-        </div>
-
-        <div
-          onClick={() => setAchievementsOpen(true)}
-          className="rounded-xl bg-[#190F36] border border-[#2D1F5B] hover:border-violet-500/50 p-3 flex items-center gap-3 cursor-pointer transition">
-          <div className="w-10 h-10 rounded-lg bg-[#25184B] flex items-center justify-center shrink-0">
-            <Trophy className="w-5 h-5 text-violet-400" />
-          </div>
-          <div className="flex-1 min-w-0 space-y-1">
-            <p className="text-xs font-bold text-white truncate">{nextAchievement.title}</p>
-            <p className="text-[11px] text-[#9E95C2] leading-snug">{nextAchievement.sub}</p>
-            <div className="flex items-center gap-2 pt-0.5">
-              <div className="flex-1 h-1.5 rounded-full bg-[#271A4E] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-violet-500 transition-all"
-                  style={{ width: `${(nextAchievement.done / nextAchievement.target) * 100}%` }}
-                />
-              </div>
-              <span className="text-[11px] font-semibold text-[#9E95C2] font-mono-tabular">
-                {nextAchievement.done}/{nextAchievement.target}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Real Registered StudyVerse Users */}
-      {showSuggested && (
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-bold tracking-wider uppercase text-[#9E95C2]">
-              Suggested friends
-            </h3>
-            <button
-              type="button"
-              onClick={() => refreshDirectory()}
-              title="Refresh directory"
-              className="text-[#9E95C2] hover:text-white cursor-pointer">
-              <RefreshCw className="w-3 h-3" />
-            </button>
-          </div>
-
-          {suggested.length === 0 ? (
-            <p className="text-xs text-[#9E95C2]">
-              No other registered members found yet. Invite friends with a room link!
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {suggested.map((profile) => (
-                <div key={profile.uid} className="flex items-center gap-2.5">
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold text-white shrink-0 overflow-hidden"
-                    style={{ backgroundColor: profile.avatarColor }}>
-                    {profile.photoUrl ? (
-                      <img
-                        src={profile.photoUrl}
-                        alt={profile.displayName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      profile.initials
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white truncate">
-                      {profile.displayName}
-                    </p>
-                    <p className="text-[11px] text-[#9E95C2] truncate">
-                      {profile.bio || 'StudyVerse member'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addFriendProfile(profile)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-500 text-[11px] font-bold text-white transition cursor-pointer shrink-0">
-                    <UserPlus className="w-3 h-3" />
-                    Add
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* My Friends */}
-      <section className="space-y-2.5">
-        <h3 className="text-[11px] font-bold tracking-wider uppercase text-[#9E95C2]">
-          My Friends
-        </h3>
-
-        {state.friends.length === 0 ? (
-          <p className="text-xs text-[#9E95C2]">No friends added yet.</p>
-        ) : (
-          <div className="space-y-2.5">
-            {state.friends.map((friend) => (
-              <button
-                key={friend.uid}
-                type="button"
-                onClick={() => removeFriend(friend.uid)}
-                title="Click to remove friend"
-                className="w-full flex items-center gap-2.5 text-left hover:bg-[#190F36] p-1 -mx-1 rounded-lg transition cursor-pointer">
-                <div className="relative shrink-0">
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold text-white overflow-hidden"
-                    style={{ backgroundColor: friend.avatarColor }}>
-                    {friend.photoUrl ? (
-                      <img
-                        src={friend.photoUrl}
-                        alt={friend.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      friend.initials
-                    )}
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0E0722]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-white truncate">{friend.name}</p>
-                  <p className="text-[11px] text-[#9E95C2] truncate">{friend.subtitle}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
       </section>
 
       {/* All Achievements Modal */}
