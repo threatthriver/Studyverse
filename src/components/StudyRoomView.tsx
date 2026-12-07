@@ -71,6 +71,14 @@ interface StudyRoomViewProps {
 
 const COVER_KEYS = Object.keys(ROOM_COVERS) as RoomCoverKey[];
 const PLAYLIST_CATEGORIES = ['All', 'Classical', 'Lo-Fi', 'Meditative Ambient', 'Jazz', 'Synthwave'];
+const PLAYLIST_CATEGORY_EMOJI: Record<string, string> = {
+  All: '🔥',
+  Classical: '🎻',
+  'Lo-Fi': '🎧',
+  'Meditative Ambient': '🧘',
+  Jazz: '🎷',
+  Synthwave: '⚡',
+};
 const WIDGET_OFFSETS_KEY = 'studyverse_room_widget_offsets_v1';
 
 const FOCUS_STATUSES = [
@@ -2961,86 +2969,109 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         </div>
       )}
 
-      {/* Select a Playlist Modal (from video!) */}
+      {/* Select a Playlist Modal */}
       {playlistModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white text-gray-900 overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-              <h3 className="text-base font-bold">Select Music or YouTube Background Audio</h3>
-              <button
-                type="button"
-                onClick={() => setPlaylistModalOpen(false)}
-                className="text-gray-400 hover:text-gray-700 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setPlaylistModalOpen(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[960px] h-[min(560px,85vh)] rounded-2xl bg-white text-gray-900 overflow-hidden shadow-2xl flex flex-col sm:flex-row">
+            <button
+              type="button"
+              onClick={() => setPlaylistModalOpen(false)}
+              aria-label="Close"
+              className="absolute top-5 right-5 z-10 text-gray-700 hover:text-black cursor-pointer">
+              <X className="w-6 h-6" />
+            </button>
+
+            {/* Categories */}
+            <div className="sm:w-60 shrink-0 bg-[#F1F1F3] px-4 py-5 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto">
+              {PLAYLIST_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setPlaylistCategory(cat)}
+                  className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full text-[15px] text-left whitespace-nowrap transition cursor-pointer ${
+                    playlistCategory === cat
+                      ? 'bg-[#5B21F5] text-white font-semibold'
+                      : 'text-gray-800 hover:bg-black/5'
+                  }`}>
+                  <span className="w-5 text-center">{PLAYLIST_CATEGORY_EMOJI[cat] ?? '🎵'}</span>
+                  {cat === 'All' ? 'Popular' : cat}
+                </button>
+              ))}
             </div>
 
-            <form
-              onSubmit={handlePlayCustomYoutube}
-              className="px-5 py-3 bg-violet-50 border-b border-violet-100 flex flex-col sm:flex-row gap-2">
-              <div className="flex-1 flex items-center gap-2 rounded-xl bg-white border border-violet-200 px-3 py-1.5">
-                <Play className="w-4 h-4 text-rose-500 shrink-0" />
+            {/* Playlists */}
+            <div className="flex-1 min-w-0 flex flex-col">
+              <h3 className="px-6 pt-6 pb-4 text-2xl font-semibold text-gray-900">Select a Playlist</h3>
+
+              <div className="flex-1 overflow-y-auto px-6 pb-4 grid grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-5 content-start">
+                {filteredPlaylists.map((pl) => {
+                  const active = activeYoutubeId != null && activeYoutubeId === pl.youtubeVideoId;
+                  return (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      onClick={() => handleSelectPlaylist(pl)}
+                      className="group text-left cursor-pointer">
+                      <div
+                        className={`aspect-video rounded-md overflow-hidden bg-gray-100 transition ${
+                          active ? 'ring-[3px] ring-[#5B21F5]' : 'group-hover:ring-[3px] group-hover:ring-[#5B21F5]/60'
+                        }`}>
+                        <img
+                          src={
+                            pl.youtubeVideoId
+                              ? `https://i.ytimg.com/vi/${pl.youtubeVideoId}/hqdefault.jpg`
+                              : ROOM_COVERS[pl.coverKey].src
+                          }
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = ROOM_COVERS[pl.coverKey].src;
+                          }}
+                          onLoad={(e) => {
+                            // YouTube serves a 120x90 grey placeholder for removed videos.
+                            if (e.currentTarget.naturalWidth <= 120) {
+                              e.currentTarget.src = ROOM_COVERS[pl.coverKey].src;
+                            }
+                          }}
+                          alt={pl.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <p className="mt-2 text-[15px] text-gray-900 truncate">{pl.title}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom YouTube link */}
+              <form
+                onSubmit={handlePlayCustomYoutube}
+                className="px-6 py-3 border-t border-gray-200 flex items-center gap-2">
                 <input
                   value={youtubeUrlInput}
                   onChange={(e) => setYoutubeUrlInput(e.target.value)}
-                  placeholder="Paste YouTube URL or Video ID (plays in background)..."
-                  className="flex-1 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  placeholder="Or paste a YouTube link…"
+                  className="flex-1 min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#5B21F5]"
                 />
-              </div>
-              <input
-                value={youtubeTitleInput}
-                onChange={(e) => setYoutubeTitleInput(e.target.value)}
-                placeholder="Track title (optional)"
-                className="sm:w-36 rounded-xl bg-white border border-violet-200 px-3 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white cursor-pointer shrink-0">
-                Play YouTube
-              </button>
-            </form>
-
-            <div className="flex flex-col sm:flex-row max-h-[70vh]">
-              <div className="sm:w-44 border-b sm:border-b-0 sm:border-r border-gray-200 p-3 flex sm:flex-col gap-1 overflow-x-auto">
-                {PLAYLIST_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setPlaylistCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-left whitespace-nowrap cursor-pointer ${
-                      playlistCategory === cat
-                        ? 'bg-violet-100 text-violet-700'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}>
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex-1 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
-                {filteredPlaylists.map((pl) => (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => handleSelectPlaylist(pl)}
-                    className="group text-left rounded-xl border border-gray-200 hover:border-violet-500 overflow-hidden transition cursor-pointer">
-                    <div className="relative h-24">
-                      <img
-                        src={ROOM_COVERS[pl.coverKey].src}
-                        alt={pl.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition"
-                      />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/65 text-[10px] font-bold text-white">
-                        {pl.category}
-                      </span>
-                    </div>
-                    <div className="p-2.5">
-                      <p className="text-xs font-bold text-gray-900 truncate">{pl.title}</p>
-                      <p className="text-[11px] text-gray-500 truncate">{pl.subtitle}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+                <input
+                  value={youtubeTitleInput}
+                  onChange={(e) => setYoutubeTitleInput(e.target.value)}
+                  placeholder="Title (optional)"
+                  className="hidden sm:block w-40 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#5B21F5]"
+                />
+                <span className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
+                  <Music2 className="w-4 h-4 text-gray-600" />
+                </span>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-[#3B12C9] hover:bg-[#4B22E0] text-sm font-semibold text-white cursor-pointer shrink-0">
+                  Save
+                </button>
+              </form>
             </div>
           </div>
         </div>

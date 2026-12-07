@@ -70,7 +70,7 @@ export const PLAYLISTS: PlaylistOption[] = [
     subtitle: 'Warm vinyl crackle & mellow beats',
     coverKey: 'lofi',
     freqHz: 174,
-    youtubeVideoId: 'jfKfPfyJRdk',
+    youtubeVideoId: 'n61ULEU7CO0',
   },
   {
     id: 'pl-lofi-2',
@@ -88,7 +88,7 @@ export const PLAYLISTS: PlaylistOption[] = [
     subtitle: 'Soft strings & midnight piano',
     coverKey: 'library',
     freqHz: 220,
-    youtubeVideoId: 'mIYzp5dzPgU',
+    youtubeVideoId: 'jgpJVI3tDbY',
   },
   {
     id: 'pl-classical-2',
@@ -115,7 +115,7 @@ export const PLAYLISTS: PlaylistOption[] = [
     subtitle: 'Deep drone & soft rain texture',
     coverKey: 'cave',
     freqHz: 146,
-    youtubeVideoId: 'tNkZsRW7h2c',
+    youtubeVideoId: '1ZYbU82GVz4',
   },
   {
     id: 'pl-jazz-1',
