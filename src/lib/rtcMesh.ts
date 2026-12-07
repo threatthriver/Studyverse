@@ -497,7 +497,7 @@ export class RoomMesh {
       if (this.peers.get(info.uid) !== peer || !pc.localDescription) return;
       await this.send(info.uid, info.session, 'offer', pc.localDescription.sdp);
       peer.retryTimer = window.setTimeout(() => {
-        if (this.disposed || this.peers.get(info.uid) !== peer) return;
+        if (this.disposed || this.peers.get(info.uid) !== peer || peer.usingRelay) return;
         if (pc.signalingState === 'have-local-offer') {
           this.closePeer(info.uid);
           this.startAsInitiator(info).catch(() => {});
@@ -548,18 +548,8 @@ export class RoomMesh {
   }
 
   private async send(to: string, toSession: string, type: 'offer' | 'answer', sdp: string) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(
-        JSON.stringify({
-          type: 'signal',
-          to,
-          toSession,
-          signalType: type,
-          sdp,
-        }),
-      );
-      return;
-    }
+    // Always persist offers/answers in Firestore so signals are never dropped
+    // if the other peer's WebSocket is still connecting or waking from idle.
     const ref = await addDoc(collection(this.db, 'rooms', this.roomId, 'signals'), {
       from: this.myUid,
       to,

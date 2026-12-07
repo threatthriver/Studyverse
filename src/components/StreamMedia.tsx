@@ -27,11 +27,15 @@ export function StreamVideo({
     };
     play();
     el.addEventListener('loadeddata', checkFrame);
+    el.addEventListener('canplay', checkFrame);
+    el.addEventListener('playing', checkFrame);
     el.addEventListener('resize', checkFrame);
     const tracks = stream.getTracks();
     tracks.forEach((t) => t.addEventListener('unmute', play));
     return () => {
       el.removeEventListener('loadeddata', checkFrame);
+      el.removeEventListener('canplay', checkFrame);
+      el.removeEventListener('playing', checkFrame);
       el.removeEventListener('resize', checkFrame);
       tracks.forEach((t) => t.removeEventListener('unmute', play));
     };
