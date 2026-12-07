@@ -2,12 +2,13 @@ import {
   ArrowLeft,
   BarChart2,
   Check,
+  ChevronDown,
   Coffee,
   Copy,
   Crown,
   Eye,
   EyeOff,
-  Grid2x2,
+  LayoutGrid,
   Heart,
   Image as ImageIcon,
   Maximize2,
@@ -1234,10 +1235,10 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         </div>
       )}
       {enteredLobby && !zenMode && (
-        <div className="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-4 overflow-y-auto lg:overflow-hidden">
+        <div className="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-4 lg:p-3.5 overflow-y-auto lg:overflow-hidden">
           {/* Top Center Pill */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="inline-flex items-center gap-3 pl-4 pr-2 py-1.5 rounded-full bg-black/90 backdrop-blur-md shadow-2xl">
+          <div className="relative z-20 flex flex-wrap items-center justify-center gap-2 lg:pt-1 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-3 pl-4 pr-2 py-1.5 rounded-full bg-black/90 backdrop-blur-md shadow-2xl">
               <button
                 type="button"
                 onClick={() => setLeaveConfirmOpen(true)}
@@ -1483,12 +1484,12 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
           )}
 
           {/* Middle Row: Left Floating Pill + Right 3-Widget Stack */}
-          <div className="flex-1 flex flex-col lg:flex-row justify-between gap-4 py-3 min-h-0">
+          <div className="flex-1 flex flex-col lg:flex-row justify-between gap-4 py-3 min-h-0 lg:absolute lg:inset-3.5 lg:py-0 lg:pointer-events-none [&>*]:pointer-events-auto">
             {/* Left Floating Rail */}
-            <div className="hidden lg:flex w-[92px] shrink-0 flex-col items-center justify-between py-3.5 px-2 rounded-2xl bg-[#0A0B14]/95 backdrop-blur-md self-stretch shadow-2xl">
+            <div className="hidden lg:flex w-[104px] shrink-0 flex-col items-center justify-between py-3.5 px-3 rounded-[20px] bg-[#0A0D1A]/95 backdrop-blur-md self-stretch shadow-2xl">
               <div className="flex flex-col items-center gap-3.5 w-full">
                 <div className="relative">
-                  <div className="w-14 h-14 rounded-full bg-amber-400 text-[#110629] flex items-center justify-center text-base font-extrabold overflow-hidden ring-2 ring-violet-400/60">
+                  <div className="w-[76px] h-[76px] rounded-full bg-amber-400 text-white flex items-center justify-center text-3xl font-extrabold overflow-hidden">
                     {!camOff && camStream ? (
                       <video
                         ref={camVideoRef}
@@ -1550,7 +1551,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                           title={`${name}${isParticipantHost ? ' (Host)' : ''} — Studying in room`}
                           className="relative group cursor-pointer shrink-0">
                           <div
-                            className="w-14 h-14 rounded-full flex items-center justify-center text-base font-extrabold text-white overflow-hidden ring-2 ring-emerald-400/50 group-hover:ring-violet-400 transition"
+                            className="w-[64px] h-[64px] rounded-full flex items-center justify-center text-xl font-extrabold text-white overflow-hidden ring-2 ring-emerald-400/50 group-hover:ring-violet-400 transition"
                             style={{ backgroundColor: avatarColor }}>
                             {profile?.photoUrl ? (
                               <img
@@ -1580,20 +1581,20 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                   type="button"
                   onClick={() => setInviteOpen((v) => !v)}
                   title="Invite friends"
-                  className="w-[52px] h-[52px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer">
-                  <Plus className="w-6 h-6 text-white" />
+                  className="w-[76px] h-[76px] rounded-full bg-[#1F2433] hover:bg-[#2A3044] flex items-center justify-center transition cursor-pointer">
+                  <Plus className="w-8 h-8 text-white/85" strokeWidth={1.75} />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setCameraGridOpen((v) => !v)}
                   title={cameraGridOpen ? 'Hide camera grid' : 'Show active cameras in main area'}
-                  className={`w-[52px] h-[52px] rounded-full flex items-center justify-center transition cursor-pointer ${
+                  className={`w-[76px] h-[76px] rounded-full flex items-center justify-center transition cursor-pointer ${
                     cameraGridOpen
-                      ? 'bg-[#6534FF] text-white shadow-lg shadow-violet-600/40'
-                      : 'bg-white/10 hover:bg-white/20 text-white'
+                      ? 'bg-[#5B21F5] text-white shadow-lg shadow-violet-600/40'
+                      : 'bg-[#1F2433] hover:bg-[#2A3044] text-white/85'
                   }`}>
-                  <Grid2x2 className="w-5 h-5" />
+                  <LayoutGrid className="w-8 h-8 fill-current" strokeWidth={1.5} />
                 </button>
               </div>
 
@@ -1601,13 +1602,13 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 type="button"
                 onClick={() => setAiOpen((v) => !v)}
                 title="StudyVerse AI Coach"
-                className={`relative w-14 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                className={`relative w-[76px] h-[76px] rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                   aiOpen
-                    ? 'bg-[#6534FF] border-violet-300 text-white shadow-lg shadow-violet-600/40'
-                    : 'bg-gradient-to-br from-indigo-500/35 to-violet-600/35 border-violet-400/40 hover:border-violet-300 text-violet-100'
+                    ? 'bg-[#5B21F5] border-violet-300 text-white shadow-lg shadow-violet-600/40'
+                    : 'bg-gradient-to-br from-[#8EC5FF] to-[#A78BFA] border-white/20 hover:brightness-110 text-[#1A1240]'
                 }`}>
-                <Sparkles className="w-4 h-4 text-violet-200" />
-                <span className="text-[10px] font-extrabold tracking-wider uppercase">
+                <Sparkles className="w-6 h-6" />
+                <span className="text-[11px] font-extrabold tracking-wider uppercase">
                   AI
                 </span>
               </button>
@@ -1786,21 +1787,22 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
             </div>
 
             {/* Right 3-Widget Unified Panel (Draggable Cards) */}
-            <div className="w-full lg:w-[356px] rounded-2xl bg-[#0A0B14]/95 backdrop-blur-md p-2.5 flex flex-col gap-2.5 lg:h-full min-h-0 shadow-2xl">
+            <div className="w-full lg:w-[268px] xl:w-[268px] rounded-[20px] bg-[#0A0D1A]/95 backdrop-blur-md p-3 flex flex-col gap-2.5 lg:h-full min-h-0 shadow-2xl">
               {/* 1. Group / Personal Timer */}
               <div
                 style={{
                   transform: `translate3d(${widgetOffsets.timer.x}px, ${widgetOffsets.timer.y}px, 0)`,
                 }}
-                className="relative z-30 rounded-xl bg-[#1B1D2E] border border-black/40 overflow-visible">
+                className="relative z-30 rounded-xl bg-[#1E2133] overflow-hidden overflow-visible">
                 <div
                   onPointerDown={(e) => startWidgetDrag('timer', e)}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
+                  className="flex items-center justify-between px-3 py-2 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
                   <button
                     type="button"
                     onClick={() => setTimerScope((s) => (s === 'group' ? 'personal' : 'group'))}
-                    className="text-sm font-bold text-white hover:underline cursor-pointer">
-                    {timerScope === 'group' ? 'Group timer ▾' : 'Personal timer ▾'}
+                    className="text-[15px] font-bold text-white cursor-pointer">
+                    {timerScope === 'group' ? 'Group timer' : 'Personal timer'}
+                    <ChevronDown className="inline w-4 h-4 ml-0.5 -mt-0.5" />
                   </button>
                   <button
                     type="button"
@@ -1876,12 +1878,47 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       className="w-full py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white cursor-pointer">
                       Save
                     </button>
+                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                      <span className="text-[10px] font-semibold text-gray-500">Log tag:</span>
+                      <div className="flex items-center gap-1">
+                        {(['icpc', 'mit', 'math', 'school'] as SubjectTag[]).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setSessionTag(t)}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                              sessionTag === t
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-gray-100 text-gray-600 hover:text-gray-900'
+                            }`}>
+                            {TAG_META[t].label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadFocusReceipt({
+                          displayName: state.displayName,
+                          todayMinutes,
+                          activeStreakDays,
+                          tasksCompleted: doneCount,
+                          topTagLabel: TAG_META[activeTask?.tag ?? sessionTag].label,
+                          roomTitle: room.title,
+                        })
+                      }
+                      className="w-full py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[11px] font-semibold text-gray-700 inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+                      <Share2 className="w-3 h-3 text-violet-600" />
+                      Share Focus Card
+                    </button>
                   </form>
                 )}
 
-                <div className="p-3.5 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[44px] leading-none text-white font-digital">
+                <div className="px-3 pt-2.5 pb-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                    <span className="text-[38px] leading-none text-white font-digital">
                       {formatTimer(secondsLeft)}
                     </span>
                     <div className="flex items-center gap-2.5">
@@ -1889,14 +1926,14 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                         type="button"
                         onClick={handleStopAndLog}
                         title="Stop & save session"
-                        className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
-                        <Square className="w-4 h-4 text-gray-200 fill-gray-200" />
+                        className="w-8 h-8 rounded-full bg-black/40 border border-white/25 hover:bg-white/10 flex items-center justify-center cursor-pointer">
+                        <Square className="w-3.5 h-3.5 text-white" />
                       </button>
                       <button
                         type="button"
                         onClick={handleToggleRunning}
                         aria-label={running ? 'Pause timer' : 'Start timer'}
-                        className="w-10 h-10 rounded-full bg-violet-600 hover:bg-violet-500 flex items-center justify-center cursor-pointer shadow">
+                        className="w-8 h-8 rounded-full bg-[#5B21F5] hover:bg-[#6D3BFF] flex items-center justify-center cursor-pointer shadow">
                         {running ? (
                           <Pause className="w-4 h-4 text-white" />
                         ) : (
@@ -1910,10 +1947,10 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                     <button
                       type="button"
                       onClick={() => switchPhase('focus')}
-                      className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
                         phase === 'focus'
-                          ? 'bg-violet-600/35 text-white border border-violet-400/40'
-                          : 'bg-white/5 text-gray-400 hover:text-white'
+                          ? 'bg-white/15 text-white'
+                          : 'bg-white/5 text-white/35 hover:text-white'
                       }`}>
                       <User className="w-3.5 h-3.5" />
                       Focus time
@@ -1921,33 +1958,14 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                     <button
                       type="button"
                       onClick={() => switchPhase('break')}
-                      className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
                         phase === 'break'
-                          ? 'bg-violet-600/35 text-white border border-violet-400/40'
-                          : 'bg-white/5 text-gray-400 hover:text-white'
+                          ? 'bg-white/15 text-white'
+                          : 'bg-white/5 text-white/35 hover:text-white'
                       }`}>
                       <Coffee className="w-3.5 h-3.5" />
                       Break time
                     </button>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-1 pt-0.5">
-                    <span className="text-[10px] font-semibold text-[#9E95C2]">Log tag:</span>
-                    <div className="flex items-center gap-1">
-                      {(['icpc', 'mit', 'math', 'school'] as SubjectTag[]).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setSessionTag(t)}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                            sessionTag === t
-                              ? 'bg-violet-600 text-white'
-                              : 'bg-white/5 text-[#9E95C2] hover:text-white'
-                          }`}>
-                          {TAG_META[t].label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   {timerNotice && (
@@ -1956,22 +1974,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                     </p>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadFocusReceipt({
-                        displayName: state.displayName,
-                        todayMinutes,
-                        activeStreakDays,
-                        tasksCompleted: doneCount,
-                        topTagLabel: TAG_META[activeTask?.tag ?? sessionTag].label,
-                        roomTitle: room.title,
-                      })
-                    }
-                    className="w-full py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-[#D6CEFF] inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
-                    <Share2 className="w-3 h-3 text-violet-300" />
-                    Share Focus Card
-                  </button>
                 </div>
               </div>
 
@@ -1980,18 +1982,18 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 style={{
                   transform: `translate3d(${widgetOffsets.tasks.x}px, ${widgetOffsets.tasks.y}px, 0)`,
                 }}
-                className="relative z-20 rounded-xl bg-[#1B1D2E] border border-black/40 flex flex-col">
+                className="relative z-20 rounded-xl bg-[#1E2133] overflow-hidden flex flex-col">
                 <div
                   onPointerDown={(e) => startWidgetDrag('tasks', e)}
-                  className="flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
-                  <span className="text-sm font-bold text-white">My tasks ▾</span>
+                  className="flex items-center justify-between px-3 py-2 rounded-t-xl bg-[#5B21F5] touch-none cursor-grab active:cursor-grabbing">
+                  <span className="text-[15px] font-bold text-white inline-flex items-center gap-0.5">My tasks <ChevronDown className="w-4 h-4" /></span>
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/35 text-xs font-semibold text-white">
                     <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-400" />
                     {doneCount}/{todayTodos.length}
                   </span>
                 </div>
 
-                <div className="p-3 space-y-2 max-h-48 overflow-y-auto">
+                <div className="p-3 space-y-2 min-h-[120px] max-h-48 overflow-y-auto">
                   {todayTodos.length === 0 && !addingTask && (
                     <p className="text-xs text-[#9E95C2]">No tasks for today yet.</p>
                   )}
@@ -2153,11 +2155,11 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 style={{
                   transform: `translate3d(${widgetOffsets.chat.x}px, ${widgetOffsets.chat.y}px, 0)`,
                 }}
-                className="relative z-10 flex-1 min-h-[160px] rounded-xl bg-[#1B1D2E] border border-black/40 flex flex-col overflow-hidden">
+                className="relative z-10 flex-1 min-h-[160px] rounded-xl bg-[#1E2133] overflow-hidden flex flex-col overflow-hidden">
                 <div
                   onPointerDown={(e) => startWidgetDrag('chat', e)}
                   className="flex items-center justify-between px-4 py-2.5 bg-[#6534FF] shrink-0 touch-none cursor-grab active:cursor-grabbing">
-                  <span className="text-sm font-bold text-white">Chat ▾</span>
+                  <span className="text-sm font-bold text-white">Chat <ChevronDown className="inline w-4 h-4 -mt-0.5" /></span>
                   <button
                     type="button"
                     onClick={() => setChatVisible((v) => !v)}
@@ -2362,13 +2364,13 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
           </div>
 
           {/* Bottom Floating Media / Controls Pill */}
-          <div className="flex justify-center pt-1">
-            <div className="inline-flex items-center gap-3.5 sm:gap-5 pl-2 pr-4 py-1.5 rounded-full bg-black/90 backdrop-blur-md shadow-xl max-w-full">
+          <div className="relative z-20 flex justify-center pt-1 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-3.5 sm:gap-5 pl-2 pr-5 py-2 rounded-full bg-black/90 backdrop-blur-md shadow-xl max-w-full">
               <button
                 type="button"
                 onClick={() => setPlaylistModalOpen(true)}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-gray-100 hover:text-violet-300 transition cursor-pointer max-w-[170px] sm:max-w-[220px]">
-                <span className="w-6 h-6 rounded-full bg-[#6534FF] flex items-center justify-center shrink-0">
+                className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:text-violet-300 transition cursor-pointer max-w-[170px] sm:max-w-[220px]">
+                <span className="w-8 h-8 rounded-full bg-[#2A2350] ring-1 ring-white/40 flex items-center justify-center shrink-0">
                   <Music2 className="w-3 h-3 text-white" />
                 </span>
                 <span className="truncate">{localPlaylistName || room.playlistName || room.music}</span>
@@ -2382,9 +2384,9 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 title="Soundscape & volume"
                 className="text-gray-200 hover:text-white cursor-pointer">
                 {audioPlaying ? (
-                  <Volume2 className="w-4 h-4 text-violet-400" />
+                  <Volume2 className="w-5 h-5 text-violet-400" />
                 ) : (
-                  <VolumeX className="w-4 h-4" />
+                  <VolumeX className="w-5 h-5" />
                 )}
               </button>
 
@@ -2393,14 +2395,14 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 onClick={() => setBgPickerOpen((v) => !v)}
                 title="Change background"
                 className="text-gray-200 hover:text-white cursor-pointer">
-                <ImageIcon className="w-4 h-4" />
+                <ImageIcon className="w-5 h-5" />
               </button>
 
               <button
                 type="button"
                 onClick={() => setZenMode((v) => !v)}
                 title="Toggle Zen HUD (Z)"
-                className="w-5 h-5 rounded-full bg-[#6534FF] ring-2 ring-white/80 hover:scale-110 transition cursor-pointer"
+                className="w-[22px] h-[22px] rounded-full bg-[#5B21F5] ring-2 ring-white/80 hover:scale-110 transition cursor-pointer"
               />
 
               <div className="h-4 w-px bg-white/15" />
@@ -2410,7 +2412,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 onClick={handleToggleCam}
                 title={camOff ? 'Turn camera on' : 'Turn camera off'}
                 className={`cursor-pointer ${camOff ? 'text-rose-400' : 'text-emerald-400'}`}>
-                {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
               </button>
 
               <button
@@ -2418,7 +2420,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 onClick={handleToggleMic}
                 title={muted ? 'Unmute mic' : 'Mute mic'}
                 className={`cursor-pointer ${muted ? 'text-rose-400' : 'text-emerald-400'}`}>
-                {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
 
               <button
@@ -2426,7 +2428,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 onClick={handleToggleScreenShare}
                 title="Share screen preview"
                 className={`cursor-pointer ${screenStream ? 'text-emerald-400' : 'text-gray-200 hover:text-white'}`}>
-                <MonitorUp className="w-4 h-4" />
+                <MonitorUp className="w-5 h-5" />
               </button>
 
               <div className="h-5 w-px bg-white/20" />
@@ -2436,7 +2438,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 onClick={() => setMoreMenuOpen((v) => !v)}
                 title="More room options"
                 className="text-gray-200 hover:text-white cursor-pointer">
-                <MoreHorizontal className="w-4 h-4" />
+                <MoreHorizontal className="w-5 h-5" />
               </button>
             </div>
           </div>
