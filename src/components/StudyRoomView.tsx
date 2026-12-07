@@ -579,15 +579,19 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   }, [enteredLobby, room.id]);
 
   const nowMs = useNow();
-  const onlineOthers = getOnlineMembers(room, nowMs).filter((m) => m.uid !== state.uid);
+  const onlineOthers = getOnlineMembers(room, nowMs)
+    .filter((m) => m.uid !== state.uid)
+    .sort((a, b) => (a.uid === room.hostUid ? -1 : b.uid === room.hostUid ? 1 : 0));
+
+  const isParticipant = !!state.uid && room.participantUids.includes(state.uid);
 
   // Publish camera/mic/screen state right away (not on the next 30s beat).
   const camLive = !camOff && !!camStream;
   const micLive = !muted && !!micStream;
   const screenLive = !!screenStream;
   useEffect(() => {
-    if (enteredLobby) beatNowRef.current();
-  }, [enteredLobby, camLive, micLive, screenLive]);
+    if (enteredLobby && isParticipant) beatNowRef.current();
+  }, [enteredLobby, isParticipant, camLive, micLive, screenLive]);
 
   // WebRTC mesh: actually sends camera, mic and screen share to the others.
   const meshRef = useRef<RoomMesh | null>(null);
@@ -628,7 +632,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     .sort()
     .join('|');
   useEffect(() => {
-    if (!meshRef.current) return;
+    if (!meshRef.current || !isParticipant) return;
     const peers = peerKey
       ? peerKey.split('|').map((k) => {
           const [uid, session] = k.split(':');
@@ -636,17 +640,11 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
         })
       : [];
     meshRef.current.syncPeers(peers);
-  }, [peerKey, enteredLobby]);
+  }, [peerKey, enteredLobby, isParticipant]);
 
   const remoteCams = onlineOthers.filter((m) => m.cam && remoteMedia[m.uid]?.cam);
   const remoteScreens = onlineOthers.filter((m) => m.screen && remoteMedia[m.uid]?.screen);
-  // Pop the camera window open when someone else starts their camera or screen.
-  const remoteVideoCount = remoteCams.length + remoteScreens.length;
-  const prevRemoteVideoCount = useRef(0);
-  useEffect(() => {
-    if (remoteVideoCount > prevRemoteVideoCount.current) setCameraGridOpen(true);
-    prevRemoteVideoCount.current = remoteVideoCount;
-  }, [remoteVideoCount]);
+  const anyRemoteVideoFlag = onlineOthers.some((m) => m.cam || m.screen);
   const micBlocked = room.micPermission === 'hosts' && !isHost;
   useEffect(() => {
     if (micBlocked && micStream) {
@@ -1236,15 +1234,18 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       <img
                         src={state.photoUrl}
                         alt={state.displayName}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
                     ) : (
                       state.initials
                     )}
                   </div>
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0B061D] flex items-center justify-center">
-                    <Crown className="w-2.5 h-2.5 text-amber-400" />
-                  </span>
+                  {isHost && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0B061D] flex items-center justify-center">
+                      <Crown className="w-2.5 h-2.5 text-amber-400" />
+                    </span>
+                  )}
                   <span
                     className={`absolute -bottom-0.5 -left-0.5 w-4 h-4 rounded-full flex items-center justify-center ${
                       muted ? 'bg-rose-500' : 'bg-emerald-500'
@@ -1271,6 +1272,8 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       const uid = member.uid;
                       const isParticipantHost = uid === room.hostUid;
                       const profile = state.directoryProfiles.find((pr) => pr.uid === uid);
+                      const friend = state.friends.find((f) => f.uid === uid);
+                      const avatarUrl = profile?.photoUrl || friend?.photoUrl;
                       const name =
                         profile?.displayName ||
                         member.name ||
@@ -1293,10 +1296,11 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                                 mirror
                                 className="w-full h-full object-cover"
                               />
-                            ) : profile?.photoUrl ? (
+                            ) : avatarUrl ? (
                               <img
-                                src={profile.photoUrl}
+                                src={avatarUrl}
                                 alt={name}
+                                referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -1362,7 +1366,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                     <X className="w-4 h-4" />
                   </button>
 
-                  {!camLive && !screenLive && remoteCams.length === 0 && remoteScreens.length === 0 ? (
+                  {!camLive && !screenLive && !anyRemoteVideoFlag && remoteCams.length === 0 && remoteScreens.length === 0 ? (
                     <div className="flex items-center justify-center gap-3 py-10 px-4 text-gray-300">
                       <EyeOff className="w-6 h-6 text-gray-400 shrink-0" />
                       <p className="text-sm font-medium">No one has turned on their camera yet</p>
@@ -1395,7 +1399,14 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                           </div>
                         </div>
                       )}
-                      {onlineOthers.map((m) => (
+                      {onlineOthers
+                        .filter((m) => m.cam)
+                        .map((m) => {
+                        const profile = state.directoryProfiles.find((pr) => pr.uid === m.uid);
+                        const friend = state.friends.find((f) => f.uid === m.uid);
+                        const avatarUrl = profile?.photoUrl || friend?.photoUrl;
+                        const avatarBg = profile?.avatarColor || '#6534FF';
+                        return (
                         <div
                           key={`cam-${m.uid}`}
                           className="relative aspect-video rounded-lg overflow-hidden bg-[#12162D] border border-white/10 flex flex-col items-center justify-center gap-1.5">
@@ -1407,9 +1418,20 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                             />
                           ) : (
                             <>
-                              <div className="w-11 h-11 rounded-full bg-[#6534FF] text-white flex items-center justify-center text-sm font-extrabold">
-                                {m.initials}
-                              </div>
+                              {avatarUrl ? (
+                                <img
+                                  src={avatarUrl}
+                                  alt={m.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-11 h-11 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div
+                                  className="w-11 h-11 rounded-full text-white flex items-center justify-center text-sm font-extrabold"
+                                  style={{ backgroundColor: avatarBg }}>
+                                  {m.initials}
+                                </div>
+                              )}
                               <span className="text-[11px] font-medium text-gray-400">
                                 {m.cam ? 'Connecting…' : 'Camera off'}
                               </span>
@@ -1424,7 +1446,8 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                             <span>{m.name}</span>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

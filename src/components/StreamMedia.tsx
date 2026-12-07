@@ -16,7 +16,15 @@ export function StreamVideo({
     const el = ref.current;
     if (!el) return;
     if (el.srcObject !== stream) el.srcObject = stream;
-    el.play().catch(() => {});
+    const play = () => {
+      el.play().catch(() => {});
+    };
+    play();
+    const tracks = stream.getTracks();
+    tracks.forEach((t) => t.addEventListener('unmute', play));
+    return () => {
+      tracks.forEach((t) => t.removeEventListener('unmute', play));
+    };
   }, [stream]);
   return (
     <video
@@ -36,7 +44,15 @@ export function StreamAudio({ stream }: { stream: MediaStream }) {
     const el = ref.current;
     if (!el) return;
     if (el.srcObject !== stream) el.srcObject = stream;
-    el.play().catch(() => {});
+    const play = () => {
+      el.play().catch(() => {});
+    };
+    play();
+    const tracks = stream.getTracks();
+    tracks.forEach((t) => t.addEventListener('unmute', play));
+    return () => {
+      tracks.forEach((t) => t.removeEventListener('unmute', play));
+    };
   }, [stream]);
   return <audio ref={ref} autoPlay className="hidden" />;
 }

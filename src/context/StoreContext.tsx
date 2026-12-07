@@ -208,7 +208,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const refreshDirectory = useCallback(async () => {
     if (!auth.currentUser) return;
     try {
-      const snap = await execute(db.pipeline().collection('profiles').limit(25));
+      const snap = await execute(db.pipeline().collection('profiles').limit(100));
       const profiles: UserProfile[] = snap.results
         .map((r) => {
           const d = r.data() as Partial<UserProfile>;
@@ -226,7 +226,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({ ...prev, directoryProfiles: profiles }));
     } catch {
       try {
-        const fallback = await getDocs(query(collection(db, 'profiles'), limit(25)));
+        const fallback = await getDocs(query(collection(db, 'profiles'), limit(100)));
         const profiles: UserProfile[] = fallback.docs
           .map((d) => d.data() as UserProfile)
           .filter((p) => p.uid && p.uid !== auth.currentUser?.uid);
@@ -273,20 +273,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Ensure user profile & user metadata doc exist
       const nowIso = new Date().toISOString();
       setDoc(
-        doc(db, 'profiles', user.uid),
-        {
-          uid: user.uid,
-          displayName,
-          initials,
-          avatarColor,
-          updatedAt: nowIso,
-        },
-        { merge: true }
-      ).catch((err) => {
-        setFirestoreError(err instanceof Error ? err.message : String(err));
-      });
-
-      setDoc(
         doc(db, 'users', user.uid),
         {
           uid: user.uid,
@@ -303,8 +289,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         onSnapshot(
           doc(db, 'profiles', user.uid),
           (snap) => {
-            if (!snap.exists()) return;
+            if (!snap.exists()) {
+              setDoc(
+                doc(db, 'profiles', user.uid),
+                {
+                  uid: user.uid,
+                  displayName,
+                  initials,
+                  avatarColor,
+                  bio: '',
+                  ...(user.photoURL ? { photoUrl: user.photoURL } : {}),
+                  updatedAt: new Date().toISOString(),
+                },
+                { merge: true }
+              ).catch(onSnapErr);
+              return;
+            }
             const pd = snap.data() as Partial<UserProfile>;
+            if (!pd.photoUrl && user.photoURL) {
+              setDoc(
+                doc(db, 'profiles', user.uid),
+                { photoUrl: user.photoURL, updatedAt: new Date().toISOString() },
+                { merge: true }
+              ).catch(() => {});
+            }
             setState((prev) => ({
               ...prev,
               displayName: pd.displayName || prev.displayName,
@@ -313,6 +321,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               photoUrl: pd.photoUrl ? pd.photoUrl : user.photoURL || null,
               bio: pd.bio ?? prev.bio,
             }));
+          },
+          onSnapErr
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'profiles'), limit(100)),
+          (snap) => {
+            const profiles: UserProfile[] = snap.docs
+              .map((d) => {
+                const data = d.data() as Partial<UserProfile>;
+                return {
+                  uid: data.uid || d.id,
+                  displayName: data.displayName || 'Scholar',
+                  initials: data.initials || 'SC',
+                  avatarColor: data.avatarColor || '#6366F1',
+                  photoUrl: data.photoUrl || undefined,
+                  bio: data.bio || '',
+                  updatedAt: data.updatedAt || '',
+                };
+              })
+              .filter((p) => p.uid && p.uid !== user.uid);
+            setState((prev) => ({ ...prev, directoryProfiles: profiles }));
           },
           onSnapErr
         )
@@ -898,19 +930,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (roomId: string) => {
       const uid = state.uid;
       if (!uid) return;
-      await setDoc(
-        doc(db, 'users', uid),
-        { uid, joinedRoomIds: arrayUnion(roomId) },
-        { merge: true }
-      );
       const room = state.rooms.find((r) => r.id === roomId);
-      if (room?.access === 'locked' && room.hostUid !== uid) return;
-      if (!room || !room.participantUids.includes(uid)) {
-        await updateDoc(doc(db, 'rooms', roomId), {
-          participantUids: arrayUnion(uid),
-          participants: arrayUnion(state.initials),
-        }).catch(() => {});
+      const writes: Promise<unknown>[] = [
+        setDoc(
+          doc(db, 'users', uid),
+          { uid, joinedRoomIds: arrayUnion(roomId) },
+          { merge: true }
+        ),
+      ];
+      if (!(room?.access === 'locked' && room.hostUid !== uid) && (!room || !room.participantUids.includes(uid))) {
+        writes.push(
+          updateDoc(doc(db, 'rooms', roomId), {
+            participantUids: arrayUnion(uid),
+            participants: arrayUnion(state.initials),
+          }).catch(() => {})
+        );
       }
+      await Promise.all(writes);
     },
     [state.uid, state.rooms, state.initials]
   );

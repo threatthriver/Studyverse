@@ -131,11 +131,11 @@ export class RoomMesh {
             continue;
           }
           deleteDoc(change.doc.ref).catch(() => {});
-          this.handleSignal(data).catch(() => {});
+          this.handleSignal(data).catch((err) => console.error('[rtcMesh] handleSignal failed', err));
         }
       },
-      () => {
-        // Listener errors (e.g. offline) are retried by Firestore itself.
+      (err) => {
+        console.error('[rtcMesh] signals snapshot error', err);
       },
     );
   }
@@ -197,16 +197,20 @@ export class RoomMesh {
       peer.media = { ...peer.media, [slot]: new MediaStream([e.track]) };
       this.onRemoteChange(uid, peer.media);
     };
+    const scheduleRetry = (delayMs: number) => {
+      if (!peer.initiator || this.disposed) return;
+      window.clearTimeout(peer.retryTimer);
+      peer.retryTimer = window.setTimeout(() => {
+        if (this.peers.get(uid) !== peer || this.disposed) return;
+        this.closePeer(uid);
+        this.startAsInitiator({ uid, session: remoteSession }).catch(() => {});
+      }, delayMs);
+    };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' && peer.initiator && !this.disposed) {
-        // ICE failed (network change, NAT rebinding): rebuild from scratch.
-        window.clearTimeout(peer.retryTimer);
-        peer.retryTimer = window.setTimeout(() => {
-          if (this.peers.get(uid) !== peer) return;
-          this.closePeer(uid);
-          this.startAsInitiator({ uid, session: remoteSession }).catch(() => {});
-        }, 2000);
-      }
+      if (pc.connectionState === 'failed') scheduleRetry(2000);
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') scheduleRetry(2000);
     };
     this.peers.set(uid, peer);
     return peer;
@@ -218,6 +222,7 @@ export class RoomMesh {
     window.clearTimeout(peer.retryTimer);
     peer.pc.ontrack = null;
     peer.pc.onconnectionstatechange = null;
+    peer.pc.oniceconnectionstatechange = null;
     peer.pc.close();
     this.peers.delete(uid);
     this.onRemoteChange(uid, null);
@@ -226,23 +231,34 @@ export class RoomMesh {
   private async startAsInitiator(info: MeshPeerInfo) {
     const peer = this.createPeer(info.uid, info.session, true);
     const { pc } = peer;
-    for (const slot of SLOTS) {
-      const kind = slot === 'mic' ? 'audio' : 'video';
-      const t = pc.addTransceiver(kind, { direction: 'sendrecv' });
-      const track = this.local[slot];
-      if (track) await t.sender.replaceTrack(track);
-    }
-    await pc.setLocalDescription(await pc.createOffer());
-    await waitForIceGathering(pc);
-    if (this.peers.get(info.uid) !== peer || !pc.localDescription) return;
-    await this.send(info.uid, info.session, 'offer', pc.localDescription.sdp);
-    peer.retryTimer = window.setTimeout(() => {
+    try {
+      for (const slot of SLOTS) {
+        const kind = slot === 'mic' ? 'audio' : 'video';
+        const t = pc.addTransceiver(kind, { direction: 'sendrecv' });
+        const track = this.local[slot];
+        if (track) await t.sender.replaceTrack(track);
+      }
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitForIceGathering(pc);
+      if (this.peers.get(info.uid) !== peer || !pc.localDescription) return;
+      await this.send(info.uid, info.session, 'offer', pc.localDescription.sdp);
+      peer.retryTimer = window.setTimeout(() => {
+        if (this.disposed || this.peers.get(info.uid) !== peer) return;
+        if (pc.signalingState === 'have-local-offer') {
+          this.closePeer(info.uid);
+          this.startAsInitiator(info).catch(() => {});
+        }
+      }, ANSWER_TIMEOUT_MS);
+    } catch (err) {
+      console.error('[rtcMesh] startAsInitiator failed', err);
       if (this.disposed || this.peers.get(info.uid) !== peer) return;
-      if (pc.signalingState === 'have-local-offer') {
+      // Retry if signalling failed transiently (e.g. membership write still in flight).
+      peer.retryTimer = window.setTimeout(() => {
+        if (this.disposed || this.peers.get(info.uid) !== peer) return;
         this.closePeer(info.uid);
         this.startAsInitiator(info).catch(() => {});
-      }
-    }, ANSWER_TIMEOUT_MS);
+      }, 2000);
+    }
   }
 
   private async handleSignal(s: SignalDoc) {
@@ -252,17 +268,22 @@ export class RoomMesh {
       this.closePeer(s.from);
       const peer = this.createPeer(s.from, s.fromSession, false);
       const { pc } = peer;
-      await pc.setRemoteDescription({ type: 'offer', sdp: s.sdp });
-      const transceivers = pc.getTransceivers();
-      for (let i = 0; i < SLOTS.length && i < transceivers.length; i++) {
-        transceivers[i].direction = 'sendrecv';
-        const track = this.local[SLOTS[i]];
-        if (track) await transceivers[i].sender.replaceTrack(track);
+      try {
+        await pc.setRemoteDescription({ type: 'offer', sdp: s.sdp });
+        const transceivers = pc.getTransceivers();
+        for (let i = 0; i < SLOTS.length && i < transceivers.length; i++) {
+          transceivers[i].direction = 'sendrecv';
+          const track = this.local[SLOTS[i]];
+          if (track) await transceivers[i].sender.replaceTrack(track);
+        }
+        await pc.setLocalDescription(await pc.createAnswer());
+        await waitForIceGathering(pc);
+        if (this.peers.get(s.from) !== peer || !pc.localDescription) return;
+        await this.send(s.from, s.fromSession, 'answer', pc.localDescription.sdp);
+      } catch (err) {
+        console.error('[rtcMesh] handleSignal offer failed', err);
+        if (this.peers.get(s.from) === peer) this.closePeer(s.from);
       }
-      await pc.setLocalDescription(await pc.createAnswer());
-      await waitForIceGathering(pc);
-      if (this.peers.get(s.from) !== peer || !pc.localDescription) return;
-      await this.send(s.from, s.fromSession, 'answer', pc.localDescription.sdp);
       return;
     }
     const peer = this.peers.get(s.from);
