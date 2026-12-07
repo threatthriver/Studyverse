@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function StreamVideo({
   stream,
@@ -12,17 +12,27 @@ export function StreamVideo({
   className?: string;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
+  const [hasFrame, setHasFrame] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    setHasFrame(false);
     if (el.srcObject !== stream) el.srcObject = stream;
+    const checkFrame = () => {
+      if (el.videoWidth > 0) setHasFrame(true);
+    };
     const play = () => {
       el.play().catch(() => {});
+      checkFrame();
     };
     play();
+    el.addEventListener('loadeddata', checkFrame);
+    el.addEventListener('resize', checkFrame);
     const tracks = stream.getTracks();
     tracks.forEach((t) => t.addEventListener('unmute', play));
     return () => {
+      el.removeEventListener('loadeddata', checkFrame);
+      el.removeEventListener('resize', checkFrame);
       tracks.forEach((t) => t.removeEventListener('unmute', play));
     };
   }, [stream]);
@@ -32,7 +42,7 @@ export function StreamVideo({
       autoPlay
       playsInline
       muted={muted}
-      className={`${className} ${mirror ? 'scale-x-[-1]' : ''}`}
+      className={`${className} ${mirror ? 'scale-x-[-1]' : ''} ${hasFrame ? 'opacity-100' : 'opacity-0'} transition-opacity`}
     />
   );
 }

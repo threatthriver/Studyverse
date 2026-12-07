@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  BarChart2,
   Check,
   ChevronDown,
   Coffee,
@@ -194,9 +193,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [, setRoomStaySeconds] = useState(0);
   const [, setStreakNotice] = useState<string | null>(null);
   const [mediaNotice, setMediaNotice] = useState<string | null>(null);
-  const [pollCreatorOpen, setPollCreatorOpen] = useState(false);
-  const [pollQuestion, setPollQuestion] = useState('');
-  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const camVideoRef = useRef<HTMLVideoElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -987,24 +983,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
     return { pollVotesByPollId: votes, visibleMessages: visible };
   }, [messages]);
 
-  const handleCreatePoll = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = pollQuestion.trim();
-    const opts = pollOptions.map((o) => o.trim()).filter(Boolean);
-    if (!q || opts.length < 2) return;
-    const payload: RoomPollPayload = {
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      q: q.slice(0, 140),
-      opts: opts.slice(0, 4).map((o) => o.slice(0, 60)),
-    };
-    const serialized = `::POLL::${JSON.stringify(payload)}`;
-    if (serialized.length > 490) return;
-    setPollQuestion('');
-    setPollOptions(['', '']);
-    setPollCreatorOpen(false);
-    await sendRoomMessage(room.id, serialized, false).catch(() => {});
-  };
-
   const handleVotePoll = async (pollId: string, idx: number) => {
     const serialized = `::VOTE::${JSON.stringify({ pollId, idx })}`;
     await sendRoomMessage(room.id, serialized, false).catch(() => {});
@@ -1288,15 +1266,9 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                           title={`${name}${isParticipantHost ? ' (Host)' : ''} — Studying in room`}
                           className="relative group cursor-pointer shrink-0">
                           <div
-                            className="w-[64px] h-[64px] rounded-full flex items-center justify-center text-xl font-extrabold text-white overflow-hidden ring-2 ring-emerald-400/50 group-hover:ring-violet-400 transition"
+                            className="relative w-[64px] h-[64px] rounded-full flex items-center justify-center text-xl font-extrabold text-white overflow-hidden ring-2 ring-emerald-400/50 group-hover:ring-violet-400 transition"
                             style={{ backgroundColor: avatarColor }}>
-                            {member.cam && remoteMedia[uid]?.cam ? (
-                              <StreamVideo
-                                stream={remoteMedia[uid].cam!}
-                                mirror
-                                className="w-full h-full object-cover"
-                              />
-                            ) : avatarUrl ? (
+                            {avatarUrl ? (
                               <img
                                 src={avatarUrl}
                                 alt={name}
@@ -1305,6 +1277,13 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                               />
                             ) : (
                               initials
+                            )}
+                            {member.cam && remoteMedia[uid]?.cam && (
+                              <StreamVideo
+                                stream={remoteMedia[uid].cam!}
+                                mirror
+                                className="absolute inset-0 w-full h-full object-cover"
+                              />
                             )}
                           </div>
                           <span
@@ -1410,32 +1389,29 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                         <div
                           key={`cam-${m.uid}`}
                           className="relative aspect-video rounded-lg overflow-hidden bg-[#12162D] border border-white/10 flex flex-col items-center justify-center gap-1.5">
-                          {m.cam && remoteMedia[m.uid]?.cam ? (
+                          {avatarUrl ? (
+                            <img
+                              src={avatarUrl}
+                              alt={m.name}
+                              referrerPolicy="no-referrer"
+                              className="w-11 h-11 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div
+                              className="w-11 h-11 rounded-full text-white flex items-center justify-center text-sm font-extrabold"
+                              style={{ backgroundColor: avatarBg }}>
+                              {m.initials}
+                            </div>
+                          )}
+                          <span className="text-[11px] font-medium text-gray-400">
+                            {remoteMedia[m.uid]?.cam ? 'Waiting for video…' : 'Connecting…'}
+                          </span>
+                          {m.cam && remoteMedia[m.uid]?.cam && (
                             <StreamVideo
                               stream={remoteMedia[m.uid].cam!}
                               mirror
                               className="absolute inset-0 w-full h-full object-cover"
                             />
-                          ) : (
-                            <>
-                              {avatarUrl ? (
-                                <img
-                                  src={avatarUrl}
-                                  alt={m.name}
-                                  referrerPolicy="no-referrer"
-                                  className="w-11 h-11 rounded-full object-cover"
-                                />
-                              ) : (
-                                <div
-                                  className="w-11 h-11 rounded-full text-white flex items-center justify-center text-sm font-extrabold"
-                                  style={{ backgroundColor: avatarBg }}>
-                                  {m.initials}
-                                </div>
-                              )}
-                              <span className="text-[11px] font-medium text-gray-400">
-                                {m.cam ? 'Connecting…' : 'Camera off'}
-                              </span>
-                            </>
                           )}
                           <div className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[11px] font-bold text-white">
                             {m.mic ? (
@@ -1881,64 +1857,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       )}
                     </div>
 
-                    {pollCreatorOpen && (
-                      <form
-                        onSubmit={handleCreatePoll}
-                        className="rounded-xl bg-[#22243B] border border-violet-500/35 p-2.5 space-y-2 shrink-0">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-violet-200">
-                            Create Room Poll
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setPollCreatorOpen(false)}
-                            className="text-[#9E95C2] hover:text-white cursor-pointer">
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <input
-                          placeholder="Ask a question..."
-                          value={pollQuestion}
-                          onChange={(e) => setPollQuestion(e.target.value)}
-                          maxLength={140}
-                          className="w-full rounded-lg bg-[#0E0722] border border-[#2D1F5B] px-2.5 py-1 text-xs text-white focus:outline-none focus:border-violet-500"
-                        />
-                        <div className="space-y-1">
-                          {pollOptions.map((opt, idx) => (
-                            <input
-                              key={idx}
-                              placeholder={`Option ${idx + 1}`}
-                              value={opt}
-                              onChange={(e) =>
-                                setPollOptions((prev) =>
-                                  prev.map((v, i) => (i === idx ? e.target.value : v)),
-                                )
-                              }
-                              maxLength={60}
-                              className="w-full rounded-lg bg-[#0E0722] border border-[#2D1F5B] px-2.5 py-1 text-[11px] text-white focus:outline-none focus:border-violet-500"
-                            />
-                          ))}
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          {pollOptions.length < 4 ? (
-                            <button
-                              type="button"
-                              onClick={() => setPollOptions((prev) => [...prev, ''])}
-                              className="text-[11px] font-semibold text-violet-300 hover:text-white cursor-pointer">
-                              + Add option
-                            </button>
-                          ) : (
-                            <span />
-                          )}
-                          <button
-                            type="submit"
-                            className="px-3 py-1 rounded-lg bg-[#6534FF] hover:bg-violet-500 text-[11px] font-bold text-white cursor-pointer">
-                            Post Poll
-                          </button>
-                        </div>
-                      </form>
-                    )}
-
                     {reactionsOpen && (
                       <div className="flex items-center justify-between gap-1">
                         {['🔥', '🎯', '⚡', '👏', '☕'].map((emoji) => (
@@ -1968,23 +1886,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          setPollCreatorOpen((v) => !v);
-                          setReactionsOpen(false);
-                        }}
-                        aria-label="Create poll"
-                        title="Create room poll"
-                        className={`cursor-pointer ${
-                          pollCreatorOpen ? 'text-violet-300' : 'text-[#9E95C2] hover:text-white'
-                        }`}>
-                        <BarChart2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReactionsOpen((v) => !v);
-                          setPollCreatorOpen(false);
-                        }}
+                        onClick={() => setReactionsOpen((v) => !v)}
                         aria-label="Quick reactions"
                         className="text-[#9E95C2] hover:text-white cursor-pointer">
                         <Smile className="w-4 h-4" />
