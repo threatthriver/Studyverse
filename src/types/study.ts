@@ -1,13 +1,5 @@
 export type SubjectTag = 'icpc' | 'mit' | 'math' | 'school' | 'health';
-export type RoomCoverKey =
-  | 'mountain'
-  | 'lofi'
-  | 'library'
-  | 'garden'
-  | 'cave'
-  | 'fujiDusk'
-  | 'alpineSunset'
-  | 'lakeEvening';
+export type RoomCoverKey = 'mountain' | 'lofi' | 'library' | 'garden' | 'cave';
 export type RoomAccess = 'public' | 'private' | 'locked';
 export type RoomPermission = 'hosts' | 'everyone';
 export type NavTab = 'home' | 'public' | 'planner' | 'lab' | 'stats';

@@ -1,4 +1,4 @@
-import { CheckCircle2, Flame, Lock, RefreshCw, Sparkles, Trophy, UserPlus, X } from 'lucide-react';
+import { CheckCircle2, Lock, RefreshCw, Trophy, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { useStore } from '@/context/StoreContext';
@@ -223,48 +223,6 @@ export function RightSidebar({ showSuggested = true }: RightSidebarProps) {
   const nextAchievement =
     achievements.find((a) => a.done < a.target) ?? achievements[achievements.length - 1];
 
-  const scholarProgress = useMemo(() => {
-    const totalMinutes = state.sessions.reduce((sum, s) => sum + s.minutes, 0);
-    const completedTasks = state.todos.filter((t) => t.completed).length;
-    const reviewedCards = state.flashcards.reduce((sum, c) => sum + c.reviews, 0);
-    const resolvedMistakes = state.mistakes.filter((m) => m.resolved).length;
-    const totalXp =
-      totalMinutes * 2 +
-      completedTasks * 15 +
-      reviewedCards * 5 +
-      resolvedMistakes * 20 +
-      activeStreakDays * 25 +
-      state.friends.length * 30 +
-      state.joinedRoomIds.length * 20;
-
-    const xpPerLevel = 250;
-    const level = Math.floor(totalXp / xpPerLevel) + 1;
-    const xpInLevel = totalXp % xpPerLevel;
-    const pct = Math.min(100, Math.round((xpInLevel / xpPerLevel) * 100));
-    const rankTitle =
-      level >= 25
-        ? 'StudyVerse Legend'
-        : level >= 15
-          ? 'Grandmaster'
-          : level >= 8
-            ? 'Recall Master'
-            : level >= 4
-              ? 'Deep Work Adept'
-              : level >= 2
-                ? 'Focused Apprentice'
-                : 'Novice Scholar';
-
-    return { totalXp, level, xpInLevel, xpPerLevel, pct, rankTitle };
-  }, [
-    state.sessions,
-    state.todos,
-    state.flashcards,
-    state.mistakes,
-    activeStreakDays,
-    state.friends.length,
-    state.joinedRoomIds.length,
-  ]);
-
   return (
     <aside className="w-full lg:w-[272px] shrink-0 space-y-7 lg:sticky lg:top-0">
       {/* Next Achievement */}
@@ -405,48 +363,6 @@ export function RightSidebar({ showSuggested = true }: RightSidebarProps) {
             ))}
           </div>
         )}
-      </section>
-
-      {/* Scholar Rank & XP */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[13px] font-semibold uppercase text-white/80">
-            Scholar Rank
-          </h3>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 font-mono-tabular">
-            <Flame className="w-3 h-3 text-amber-400" />
-            {activeStreakDays}d streak
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-gradient-to-br from-[#23154A] to-[#190F36] border border-violet-500/30 p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-[#6534FF]/30 border border-violet-400/40 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-violet-300" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate">{scholarProgress.rankTitle}</p>
-                <p className="text-[11px] text-[#B8AFE0] font-mono-tabular">
-                  Level {scholarProgress.level} · {scholarProgress.totalXp.toLocaleString()} XP
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="h-1.5 rounded-full bg-[#0E0722] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-all"
-                style={{ width: `${scholarProgress.pct}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[10px] text-[#9E95C2] font-mono-tabular">
-              <span>{scholarProgress.xpInLevel} XP</span>
-              <span>{scholarProgress.xpPerLevel} XP to Lv.{scholarProgress.level + 1}</span>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* All Achievements Modal */}

@@ -25,7 +25,6 @@ import {
   RotateCcw,
   Send,
   Settings,
-  Share2,
   Smile,
   Sparkles,
   Square,
@@ -53,7 +52,6 @@ import {
   playTimerChime,
   requestTimerNotificationPermission,
 } from '@/lib/backgroundTimer';
-import { downloadFocusReceipt } from '@/lib/focusReceipt';
 import { soundscape, SoundPreset } from '@/utils/soundscape';
 import {
   PlaylistOption,
@@ -193,7 +191,7 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
   const [soundVolume, setSoundVolume] = useState(0.5);
   const [soundMixerOpen, setSoundMixerOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [sessionTag, setSessionTag] = useState<SubjectTag>(room.tag);
+  const [sessionTag] = useState<SubjectTag>(room.tag);
   const [rainLayerVol, setRainLayerVol] = useState(0);
   const [brownLayerVol, setBrownLayerVol] = useState(0);
   const activeTask = state.todos.find((t) => !t.completed && t.isCurrent) ?? null;
@@ -1606,20 +1604,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAiOpen((v) => !v)}
-                title="StudyVerse AI Coach"
-                className={`relative w-[76px] h-[76px] rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
-                  aiOpen
-                    ? 'bg-[#5B21F5] border-violet-300 text-white shadow-lg shadow-violet-600/40'
-                    : 'bg-gradient-to-br from-[#8EC5FF] to-[#A78BFA] border-white/20 hover:brightness-110 text-[#1A1240]'
-                }`}>
-                <Sparkles className="w-6 h-6" />
-                <span className="text-[11px] font-extrabold tracking-wider uppercase">
-                  AI
-                </span>
-              </button>
             </div>
 
             {/* StudyVerse AI Study Coach Drawer */}
@@ -1885,41 +1869,6 @@ export function StudyRoomView({ room: initialRoom, onExit }: StudyRoomViewProps)
                       type="submit"
                       className="w-full py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white cursor-pointer">
                       Save
-                    </button>
-                    <div className="flex items-center justify-between gap-1 pt-0.5">
-                      <span className="text-[10px] font-semibold text-gray-500">Log tag:</span>
-                      <div className="flex items-center gap-1">
-                        {(['icpc', 'mit', 'math', 'school'] as SubjectTag[]).map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            onClick={() => setSessionTag(t)}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
-                              sessionTag === t
-                                ? 'bg-violet-600 text-white'
-                                : 'bg-gray-100 text-gray-600 hover:text-gray-900'
-                            }`}>
-                            {TAG_META[t].label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadFocusReceipt({
-                          displayName: state.displayName,
-                          todayMinutes,
-                          activeStreakDays,
-                          tasksCompleted: doneCount,
-                          topTagLabel: TAG_META[activeTask?.tag ?? sessionTag].label,
-                          roomTitle: room.title,
-                        })
-                      }
-                      className="w-full py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[11px] font-semibold text-gray-700 inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
-                      <Share2 className="w-3 h-3 text-violet-600" />
-                      Share Focus Card
                     </button>
                   </form>
                 )}

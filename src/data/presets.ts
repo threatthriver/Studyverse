@@ -55,11 +55,6 @@ export const ROOM_COVERS: Record<RoomCoverKey, { label: string; src: string }> =
   library: { label: 'Midnight Library', src: '/images/rooms/library.jpg' },
   garden: { label: 'Twilight Garden', src: '/images/rooms/garden.jpg' },
   cave: { label: 'Cosmic Cave', src: '/images/welcome-cave.png' },
-  // CC0 photos from Wikimedia Commons: "Mount Fuji at sunset, March 2025",
-  // "Altmünster - Pink mountain sunset", "Sunset lake 2025-04-03".
-  fujiDusk: { label: 'Japanese Hills at Dusk', src: '/images/rooms/fuji-dusk.jpg' },
-  alpineSunset: { label: 'Alpine Sunset', src: '/images/rooms/alpine-sunset.jpg' },
-  lakeEvening: { label: 'Lake Evening', src: '/images/rooms/lake-evening.jpg' },
 };
 
 export const PLAYLISTS: PlaylistOption[] = [

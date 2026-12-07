@@ -1,14 +1,11 @@
 import {
   AlertTriangle,
   BarChart3,
-  Brain,
   Camera,
-  CheckSquare,
   Download,
   Globe,
   Home,
   LogOut,
-  Search,
   Trash2,
   Upload,
   WifiOff,
@@ -38,8 +35,6 @@ const StudyRoomView = lazy(() =>
 const NAV_ITEMS: { key: NavTab; label: string; icon: typeof Home }[] = [
   { key: 'home', label: 'Home', icon: Home },
   { key: 'public', label: 'Public', icon: Globe },
-  { key: 'planner', label: 'Planner', icon: CheckSquare },
-  { key: 'lab', label: 'Recall', icon: Brain },
   { key: 'stats', label: 'Stats', icon: BarChart3 },
 ];
 
@@ -311,13 +306,6 @@ export function AppShell() {
           </button>
         </nav>
 
-          <button
-        type="button"
-            onClick={() => setCommandOpen(true)}
-            title="Quick Jump (⌘K / Ctrl+K)"
-            className="w-11 h-11 rounded-full bg-[#1E1442] text-[#A299C7] hover:text-white hover:bg-[#271A54] flex items-center justify-center transition cursor-pointer ">
-            <Search className="w-4 h-4" />
-          </button>
       </aside>
 
       {/* Main Page View */}
